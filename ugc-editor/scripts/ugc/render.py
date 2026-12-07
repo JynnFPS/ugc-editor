@@ -58,6 +58,9 @@ def render(proj, cfg):
         raise SystemExit(f"music bed not found: {music}")
     from . import layout as L_
     composed = L_.layout(proj, cfg)                            # scenes.toml: backgrounds, cutout, title, headers
+    from . import fx as FX_
+    fxv = FX_.build(proj, cfg, composed or os.path.join(work, "cut.mov"), caps, composed=bool(composed))
+    composed = fxv or composed                                 # [fx]: title, zooms, cards, logo pops
     inputs = ["-i", os.path.join(work, "cut.mov"), "-f", "concat", "-safe", "0", "-i", track]
     if composed:
         inputs += ["-i", composed]
