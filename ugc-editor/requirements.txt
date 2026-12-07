@@ -1,0 +1,5 @@
+whisperx>=3.4
+yt-dlp
+playwright
+numpy
+pillow

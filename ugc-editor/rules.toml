@@ -1,0 +1,82 @@
+# House rules for every UGC edit (1080x1920 vertical).
+# A project's project.toml can override any value here: same section names, only the keys that change.
+
+[video]
+width = 1080
+height = 1920
+fps = 30
+
+# ---------------------------------------------------------------------------------------------
+# Red zone: where TikTok / Reels UI sits. Nothing we place on top of the video may touch it
+# (captions, titles, cutouts, stickers, cards, logos). Full-screen footage may run under it.
+# Rectangles are [x0, y0, x1, y1], end-exclusive, at 1080x1920. The check also uses the mask
+# image (white = safe), so a placement fails if EITHER one says red.
+[safe_zone]
+mask = "assets/safe_zone_mask.png"
+red = [
+  [0, 0, 1080, 115],        # top bar
+  [313, 133, 763, 217],     # "Following / For You" tabs
+  [0, 0, 46, 1920],         # left strip
+  [1033, 0, 1080, 1920],    # right strip, every height
+  [886, 958, 1080, 1920],   # right button column (profile, like, comment, share, sound)
+  [0, 1544, 1080, 1920],    # bottom strip (description, hashtags, sound, effects)
+]
+
+# ---------------------------------------------------------------------------------------------
+[captions]
+min_words = 2               # 2-3 words on screen at a time
+max_words = 3
+center_x = 540              # always centred left-right
+center_y = 1340             # ~70% down; never moves, hook included
+# Font: ALWAYS TikTok Sans (the font of TikTok's "Classic" text style). Locked: project.toml can't change it.
+font = "assets/fonts/TikTokSans-Variable.ttf"
+weight = 700                # Bold
+size = 64                   # one size for every caption: never shrink or grow, re-split instead
+fill = [255, 255, 255]
+stroke = 5                  # black stroke width (0 = none)
+stroke_fill = [0, 0, 0]
+shadow = true               # soft drop shadow
+max_width_low = 690         # widest caption allowed below y 958 (right button column)
+max_width_high = 940        # widest caption allowed above y 958
+break_on_punctuation = true # a caption never runs across . , ? ! : ;
+break_on_pause = 0.35       # nor across a pause this long (s, after cutting)
+hold_max = 0.5              # a caption stays up into a gap of at most this long, else ends 0.2 s after its last word
+case = "as_spoken"          # as_spoken | lower | upper
+
+# ---------------------------------------------------------------------------------------------
+[cuts]
+pause_db = -38.0            # 10 ms RMS below this (median-smoothed) = pause
+smooth_frames = 5           # median filter width over the 10 ms loudness
+max_pause = 0.15            # remove every pause this long or longer, mid-sentence too
+max_word_gap = 0.15         # a gap this long between aligned words is cut even if it isn't quiet
+                            # (breaths, "um"s: Whisper leaves them out of the text)
+room_floor_db = -41.0       # a clip may start back up only to this level, never through it
+pre_word = 0.04             # clip start = first word - 0.04 s
+post_word = 0.02            # clip end = last word + 0.02 s (no tail, no padding)
+fade = 0.005                # tiny audio fade at every cut so cuts don't click (s)
+# drawn-out last words
+slow_ratio = 1.15           # last word >= 1.15x its expected length at the speaker's own pace...
+end_lengthening = 1.3       # ...where "expected" already allows normal end-of-phrase lengthening
+max_speedup = 1.4           # ...gets sped up, at most 1.4x (video + audio, pitch kept)
+
+# ---------------------------------------------------------------------------------------------
+[words]
+model = "large-v3"          # WhisperX transcription model (used when there is no script.txt)
+language = "en"
+compute_type = "int8"
+whisper_device = "mps"      # Mac GPU for transcription (experimental in ctranslate2); falls back to cpu
+align_device = "mps"        # Mac GPU for wav2vec2 alignment; falls back to cpu
+
+# ---------------------------------------------------------------------------------------------
+[audio]
+voice_chain = "volume=8dB,acompressor=threshold=0.06:ratio=4:attack=3:release=120:knee=4:makeup=4,alimiter=limit=0.84:attack=2:release=50:level=disabled"
+loudness = -14.0            # LUFS
+true_peak = -1.5
+music = ""                  # path to a music bed; empty = voice only
+music_db = -0.7             # bed level before amix + volume=2 + loudnorm
+
+# ---------------------------------------------------------------------------------------------
+[export]
+crf = 17
+preset = "medium"
+audio_bitrate = "192k"

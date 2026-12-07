@@ -1,0 +1,46 @@
+---
+description: Set up or re-personalise the ugc-editor - checks the install, then asks about your campaigns and editing preferences
+argument-hint: (no arguments)
+---
+
+Set up the ugc-editor for this person. Friendly and quick: a few questions at a time, sensible defaults, everything
+skippable. Use AskUserQuestion when there are choices; ask in chat for free text (names, links). Launcher:
+`UGC=~/.claude/skills/ugc-editor/bin/ugc`. The repo is the folder that link points into (`readlink ~/.claude/skills/ugc-editor`, then its parent).
+
+1. **Check the install:** `$UGC doctor --json`.
+   - Skill or slash-command links missing, or no Python env: run `<repo>/setup.sh`.
+   - ffmpeg or uv missing: tell them to run `brew install ffmpeg uv` (ask before running it yourself).
+   - If `~/.ugc-editor/settings.toml` already exists, show what's in it and ask what they want to change, instead of
+     asking everything again.
+Everything this writes is the person's own and stays on their computer (`~/.ugc-editor/`, their client folders).
+Never write campaign names, client details or personal paths into the repo.
+
+2. **Where the work lives:** where should their campaign folders go? Default `~/UGC` (or the current root if
+   settings.toml has one). Make the folder if it's new.
+3. **Campaigns (the questionnaire):** ask how many campaigns/clients they're running right now, then ask for each
+   one's name. If that folder already has folders (doctor's clients / other folders), mention they can reuse those
+   names. For each name:
+   - new name: `$UGC client <Name>`.
+   - existing folder: `$UGC client <Name>` only adds the missing empty subfolders (inbox/ raw/ ... ); ask first, and
+     never move or rename their existing files.
+4. **Per campaign** (one short round each, all optional; skip any they don't care about):
+   - Reference reels to copy (Instagram reel links or an @account): offer to run /research for it now or later.
+   - Brand or product names Whisper might mishear (e.g. a brand "Lumi" heard as "Lumee") -> `[words.replace]` in `<Client>/client.toml`.
+   - A different caption height from the client's brief -> `[captions] center_y` in client.toml (must stay out of the red zone).
+   - A music bed file -> `[audio] music` in client.toml.
+   - Client rules in plain words (max length, never speed up, tone, CTA, things to avoid) -> `<Client>/client.md`.
+     The editor reads client.md before every edit for that client.
+5. **Your editing preferences** (defaults in brackets; only write what they change):
+   - Words on screen per caption [2-3] -> `[captions] min_words / max_words`.
+   - Caption height [y 1340, about 70% down] -> `[captions] center_y`.
+   - How tight the cuts are [remove every pause of 0.15 s+] -> `[cuts] max_pause` (0.25 = a bit looser).
+   - Speech language [English] -> `[words] language`.
+   - Default music bed [none] -> `[audio] music`.
+   Locked, don't offer to change: TikTok Sans Bold captions, the red zone.
+6. **Optional sign-ins** (nothing needs them): Instagram, to research more than an account's first ~12 posts;
+   Pinterest, to pull pins for picture-grid backgrounds. If they want one: `$UGC browser login <site>` opens a
+   window where they sign in themselves. Never type or ask for their password.
+7. **Write `~/.ugc-editor/settings.toml`**: `[folders] root = "..."` plus only the settings they changed, each
+   with a short comment. Same key names as `<repo>/ugc-editor/rules.toml`. Then `$UGC doctor` again.
+8. **Finish** with a short summary: their campaigns and folders, what's customised, and how to start:
+   drop clips in `<Client>/inbox/` and type `/edit <Client>`; `/research <reel links> for <Client>` to copy a creator.

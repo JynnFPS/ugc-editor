@@ -1,0 +1,129 @@
+# ugc-editor: a Claude Code skill for editing UGC videos
+
+Drop raw clips in a client's inbox and tell Claude "edit these". One editor for every UGC campaign, in place of the per-campaign copies of `cut.py`, `align.py` and `render.py`.
+House rules live in [ugc-editor/rules.toml](ugc-editor/rules.toml); a project's `project.toml` overrides only what differs for that
+campaign or client.
+
+## Layout
+
+```
+editor/                     this repo
+  README.md
+  pyproject.toml, uv.lock   Python env (.venv, made by `uv sync`)
+  setup.sh                  install: Python env + links into ~/.claude (then /setup in Claude Code)
+  commands/                 slash commands: /setup /research /new-client /edit /sort (linked into ~/.claude/commands)
+  ugc-editor/               the skill (linked into ~/.claude/skills/ugc-editor)
+    SKILL.md                what Claude reads: when to use it, workflow, rules, QA
+    rules.toml              house rules (red zone, captions, cuts, audio)
+    requirements.txt
+    bin/ugc                 the launcher
+    scripts/ugc/            the code
+    assets/                 red-zone mask + guide, TikTok Sans
+  test/                     test projects (not part of the skill)
+```
+
+## Install (any Mac)
+
+Needs Homebrew `ffmpeg` and `uv` (`brew install ffmpeg uv`).
+
+```bash
+git clone https://github.com/JynnFPS/ugc-editor.git ~/ugc-editor
+~/ugc-editor/setup.sh
+```
+
+`setup.sh` makes the Python env and links the skill and the slash commands into `~/.claude/`. It can be run again any time.
+Then open Claude Code and type **`/setup`**: it checks the install and asks where your client folders live, how many
+campaigns you run and their names (making a folder for each), per-campaign details (reference reels, brand names Whisper
+mishears, caption height, music, client rules) and your editing preferences (words per caption, caption height, how tight
+the cuts are). Your answers go in `~/.ugc-editor/settings.toml`, `<Client>/client.toml` and `<Client>/client.md`, not
+in the repo, so `git pull` never overwrites them and nobody gets anyone else's campaigns. Campaign folders
+go wherever you pick (default `~/UGC/<Campaign>/`). `ugc doctor` shows what's installed. No account sign-in is needed;
+signing the editor's browser in to Instagram or Pinterest (you type your password yourself) only adds more research posts
+and pin images.
+
+Run it yourself with `~/.claude/skills/ugc-editor/bin/ugc` (works from any folder), or in Claude
+Code just say "edit these", "sort my clips", "download this reel".
+
+## Slash commands (in Claude Code)
+
+| Command | Does |
+|---|---|
+| `/research <Instagram reel links, or @account> [for <Client>]` | pulls those reels (or the account's recent ones), measures length, cut pace, words/s, hooks and caption look, and writes `style.md`: how to copy their editing |
+| `/new-client <Name> [reel links or @account]` | makes the client folder, and researches who to copy |
+| `/edit <Client>` | sorts the inbox and edits every new raw clip, using the client's `style.md` |
+| `/sort <Client>` | names and files the inbox only |
+| `/setup` | checks the install and personalises it: campaigns, client rules, your editing preferences |
+
+The command files are in [commands/](commands/). Client-wide settings go in `<Client>/client.toml` (same keys as
+rules.toml); a project's `project.toml` still overrides that.
+
+## Folders: one layout for every client
+
+```
+<Client>/
+  inbox/        drop new uploads here, any names
+  raw/          talking clips, named by what's said:  2026-11-24_10-out-of-10-trips-to-take.mov
+  broll/        no talking: screen-recording_10s / greenscreen_38s / broll_10s
+  assets/       logos, app demos, screenshots (images from the inbox land here)
+  references/   reference reels (ugc ref <url> --client <Client>), research/<creator>/ and style.md (/research)
+  client.toml   optional: this client's settings (rules.toml keys)
+  client.md     optional: this client's rules in plain words (length, tone, CTA, don'ts)
+  edits/        one project per video
+  finished/     exports by date:  finished/2026-12-05/<name>.mp4
+```
+
+```
+ugc client Acme                         # make the folders
+ugc sort Acme [--dry-run]               # name + file everything in Acme/inbox   (ugc sort Acme --undo)
+ugc new Acme/raw/2026-11-24_how-i-quit-my-9-5.mov   # project in Acme/edits/<clip name>
+ugc all Acme/edits/2026-11-24_how-i-quit-my-9-5     # ... -> Acme/finished/<today>/
+```
+
+Clip names: the filming date (the clip's own creation time), then the first real sentence (filler like "so",
+"okay", "hi guys" dropped), up to 7 words. Retakes with the same hook get -2, -3; exact duplicates stay in the
+inbox. Clips with no speech go to broll/ and are named by what they look like plus their length.
+
+Or one stage at a time (each reads the previous stage's files, so any stage can be re-run):
+
+| Stage | Command | Writes |
+|---|---|---|
+| Ingest | `ugc ingest P` | `work/src30.mov` (constant 30 fps, 1080x1920, gap-filled audio), `work/env.npy` (10 ms loudness) |
+| Words | `ugc words P` | `work/words.json` (WhisperX: transcribe + wav2vec2 alignment, or align `script.txt`), `edit.txt` |
+| Cut | `ugc cut P` | `work/clips.json`, `work/cut.mov` |
+| Captions | `ugc captions P` | `work/captions.json` + images; checks the red zone, renders nothing |
+| Render | `ugc render P` | `out/<name>.mp4` |
+| Verify | `ugc verify P [--fast]` | `out/qa/<name>_verify.txt`, `out/qa/<name>_sheet.jpg` |
+
+## Editing by deleting text
+
+`ugc words` writes `edit.txt`: the transcript, one sentence per line. Delete a line or words in it, then run
+`ugc cut` (and `ugc render`). Lines starting with `#` are cut. `#? ` marks a likely retake (the next sentence
+restarts the same way); it is cut unless you remove the `#? `. Don't reword anything, only delete.
+
+## Rules in rules.toml
+
+- **Red zone:** the TikTok/Reels UI areas (rectangles + `ugc-editor/assets/safe_zone_mask.png`). Any caption or overlay
+  touching it fails the render.
+- **Captions:** always TikTok Sans Bold (TikTok's "Classic" font; locked, a project can't change it), black stroke,
+  soft shadow, 2-3 words, centred at x 540, fixed at y 1340, one size, re-split rather than shrunk, at most 690 px wide below y 958, never across punctuation or a pause.
+- **Cuts:** every pause >= 0.15 s (10 ms RMS < -38 dB, median-smoothed) and every word gap >= 0.15 s is removed (silence inside a stretched word too),
+  mid-sentence too; clips start 0.04 s before the first word (never back through the -41 dB room floor) and end
+  0.02 s after the last; drawn-out last words are sped up (<= 1.4x); every piece is frame-exact.
+- **Audio:** voice chain -> optional music bed (-0.7 dB, amix, volume=2) -> loudnorm -14 LUFS.
+
+## References and the web
+
+```
+ugc browser login https://www.instagram.com     # a window opens; you sign in yourself, then close it
+ugc ref https://www.instagram.com/reel/XXXX/     # yt-dlp download + sheet.jpg (a frame per cut), transcript, stats
+ugc research <reel link> <reel link> --client Acme   # or @creator: their recent reels -> references/research/creator/ (overview.jpg, report.md)
+ugc browser images https://www.pinterest.com/... --to <project>/pins -n 30
+ugc browser shot https://example.com -o page.png
+```
+
+The browser profile lives in `~/.ugc-editor/browser`. The editor never types passwords; it only reuses a
+session you signed in to.
+
+## Needs
+
+Homebrew `ffmpeg` (the miniconda one has no libx264; override with `UGC_FFMPEG`). Python env: `uv sync`.
