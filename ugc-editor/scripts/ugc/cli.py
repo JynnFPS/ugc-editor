@@ -1,6 +1,6 @@
 """ugc: UGC short-form editor.
 
-  ugc new <Client>/raw/<clip>                  make a project in <Client>/edits/<clip name>
+  ugc new <Client>/raw/<clip> [<clip> ...]     make a project in <Client>/edits/<clip name> (several clips are joined in order)
   ugc new <project dir> <raw video> [--script script.txt]   or anywhere you like
   ugc ingest <project>        30 fps / 1080x1920 rebuild + loudness
   ugc words <project>         WhisperX word times -> work/words.json + edit.txt
@@ -8,6 +8,8 @@
   ugc captions <project>      plan captions, check them against the red zone (no render)
   ugc layout <project>        scenes.toml: picture grids / app demos, green-screen cutout, hook title, headers
   ugc render <project>        captions + audio chain (+ music) -> out/<name>.mp4
+  ugc variants <project>      render each [[variant]] in project.toml (e.g. other hook titles) as out/<name>_<label>.mp4
+  ugc broll <project>         list b-roll clips (with descriptions) next to the transcript lines, for cutaways
   ugc verify <project>        red-zone sheet, word check, sync check, loudness, pause scan
   ugc all <project>           ingest -> words -> cut -> render -> verify
   ugc client <Name>           make a client folder: inbox/ raw/ broll/ assets/ references/ edits/ finished/
@@ -38,21 +40,26 @@ def _proj(p):
 
 def cmd_new(args):
     pos = [a for i, a in enumerate(args) if not a.startswith("--") and (i == 0 or args[i - 1] != "--script")]
-    if len(pos) == 1:                                         # <Client>/raw/<clip> -> <Client>/edits/<clip name>
-        raw = os.path.abspath(os.path.expanduser(pos[0]))
-        if os.path.basename(os.path.dirname(raw)) != "raw":
-            raise SystemExit("usage: ugc new <Client>/raw/<clip>   or   ugc new <project dir> <raw video>")
-        proj = os.path.join(os.path.dirname(os.path.dirname(raw)), "edits", os.path.splitext(os.path.basename(raw))[0])
-    elif len(pos) == 2:
-        proj, raw = os.path.abspath(os.path.expanduser(pos[0])), os.path.abspath(os.path.expanduser(pos[1]))
+    full = [os.path.abspath(os.path.expanduser(a)) for a in pos]
+    if full and all(os.path.isfile(a) for a in full):         # <Client>/raw/<clip> [more clips] -> <Client>/edits/<name>
+        raws = full
+        if os.path.basename(os.path.dirname(raws[0])) != "raw":
+            raise SystemExit("usage: ugc new <Client>/raw/<clip> [<clip> ...]   or   ugc new <project dir> <video> [<video> ...]")
+        name = os.path.splitext(os.path.basename(raws[0]))[0] + (f"+{len(raws) - 1}" if len(raws) > 1 else "")
+        proj = os.path.join(os.path.dirname(os.path.dirname(raws[0])), "edits", name)
+    elif len(full) >= 2:
+        proj, raws = full[0], full[1:]
     else:
-        raise SystemExit("usage: ugc new <Client>/raw/<clip>   or   ugc new <project dir> <raw video> [--script script.txt]")
-    if not os.path.exists(raw):
-        raise SystemExit(f"no such video: {raw}")
+        raise SystemExit("usage: ugc new <Client>/raw/<clip> [<clip> ...]   or   ugc new <project dir> <video> [<video> ...] [--script script.txt]")
+    for raw in raws:
+        if not os.path.exists(raw):
+            raise SystemExit(f"no such video: {raw}")
     os.makedirs(proj, exist_ok=True)
-    link = os.path.join(proj, "source" + os.path.splitext(raw)[1].lower())
-    if not os.path.lexists(link):
-        os.symlink(raw, link)
+    for i, raw in enumerate(raws):                            # several clips are joined in this order by ingest
+        link = os.path.join(proj, ("source" if len(raws) == 1 else f"source{i + 1}") + os.path.splitext(raw)[1].lower())
+        if not os.path.lexists(link):
+            os.symlink(raw, link)
+    raw = " + ".join(raws)
     if "--script" in args:
         shutil.copy(os.path.expanduser(args[args.index("--script") + 1]), os.path.join(proj, "script.txt"))
     pt = os.path.join(proj, "project.toml")
@@ -122,6 +129,21 @@ def main(argv=None):
         "render": lambda: __import__("ugc.render", fromlist=["x"]).render(proj, cfg),
         "verify": lambda: __import__("ugc.verify", fromlist=["x"]).verify(proj, cfg, "--fast" in rest),
     }
+    if cmd == "variants":
+        vs = cfg.get("variant") or []
+        if not vs:
+            raise SystemExit('no [[variant]] in project.toml. Example:\n[[variant]]\nlabel = "B"\nfx = { title = "Another hook title" }')
+        from . import render as R_
+        base = cfg.get("name", os.path.basename(proj))
+        for i, v in enumerate(vs):
+            label = v.get("label") or chr(ord("A") + i)
+            vc = config._merge(cfg, {k: x for k, x in v.items() if k != "label"})
+            vc["name"] = f"{base}_hook{label}"
+            print(f"--- variant {label}")
+            R_.render(proj, vc)
+        return
+    if cmd == "broll":
+        from . import broll; return broll.main(proj, cfg)
     if cmd == "all":
         for s in ("ingest", "words", "cut", "render", "verify"):
             if s == "words" and os.path.exists(os.path.join(proj, "work", "words.json")) and "--redo-words" not in rest:

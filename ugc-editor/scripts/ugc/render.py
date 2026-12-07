@@ -65,7 +65,12 @@ def render(proj, cfg):
     if composed:
         inputs += ["-i", composed]
     if music:
-        inputs += ["-stream_loop", "-1", "-i", music]
+        from . import beats as B_
+        cut_times = [c["pieces"][0]["out"] for c in clips["clips"][1:]]
+        words = [w for c in clips["clips"] for w in c["out_words"]]
+        off, how = B_.start_for(cfg, music, cut_times, words, total)
+        print(f"   music starts at {off:.2f}s in the track: {how}")
+        inputs += ["-stream_loop", "-1", "-ss", f"{off:.3f}", "-i", music]
     mi = 3 if composed else 2
 
     ln = f"loudnorm=I={A['loudness']}:TP={A['true_peak']}:LRA=11"

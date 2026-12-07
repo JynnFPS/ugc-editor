@@ -22,6 +22,12 @@
   circle = [x0, y0, x1, y1]                # image: a red circle around this area (source px), slow push-in toward it
   crop_top = 160                           # source rows to cut off the top (phone status bar)
 
+  [[fx.cutaway]]                           # b-roll full screen (the voice keeps playing, captions stay)
+  at = "every deal means"                  # starts at these spoken words
+  src = "2026-11-24_broll_10s.mov"         # in the campaign's broll/ or assets/
+  dur = 2.5                                # seconds on screen
+  start = 1.0                              # where in the clip to start (s); speed = 1.0
+
 The speaker's face is tracked (Apple Vision, 4 frames a second). The render fails if the title covers the brows, a
 zoom pushes the chin into the captions, a logo covers the face, or anything touches the red zone.
 Ported from the per-campaign render2.py.
@@ -45,7 +51,7 @@ STYLES = {"yellow": (255, 222, 40, 255), "white": (255, 255, 255, 255)}
 
 def active(cfg):
     F = cfg.get("fx", {})
-    return bool(F.get("title") or F.get("zoom") or F.get("card") or F.get("logo"))
+    return bool(F.get("title") or F.get("zoom") or F.get("card") or F.get("logo") or F.get("cutaway"))
 
 
 # ------------------------------------------------------------------ faces
@@ -139,7 +145,8 @@ def _asset(proj, p):
     p = os.path.expanduser(p)
     if os.path.isabs(p):
         return p
-    for base in (os.path.join(os.path.dirname(os.path.dirname(proj)), "assets"), proj):
+    camp = os.path.dirname(os.path.dirname(proj))
+    for base in (os.path.join(camp, "assets"), os.path.join(camp, "broll"), os.path.join(camp, "raw"), proj):
         if os.path.exists(os.path.join(base, p)):
             return os.path.join(base, p)
     raise SystemExit(f"fx: can't find {p} in the campaign's assets/ or the project folder")
@@ -305,6 +312,21 @@ def build(proj, cfg, base, caps, composed=False):
         if any(d["f0"] < e["f1"] and e["f0"] < d["f1"] for e in cards):
             raise SafeZoneError(f"fx: card {d['name']} overlaps another card")
         cards.append(d); log.append(f"card {d['name']} {f0 / FPS:.2f}-{f1 / FPS:.2f}s")
+    # --- cutaways: b-roll full screen
+    cuts = []
+    for i, c in enumerate(F.get("cutaway", [])):
+        src_p = _asset(proj, c["src"])
+        f0 = round(max(phrase_t(c["at"], c.get("n", 1)) - 0.05, TITLE_END) * FPS)
+        f1 = min(NF, f0 + round(c.get("dur", 2.5) * FPS))
+        p_ = os.path.join(od, f"cutaway{i}.mp4")
+        sp = c.get("speed", 1.0)
+        media.run([media.FF, "-v", "error", "-y", "-ss", str(c.get("start", 0)), "-i", src_p, "-an", "-vf",
+                   f"setpts=PTS/{sp},fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},format=rgb24",
+                   "-frames:v", str(f1 - f0), "-c:v", "libx264", "-crf", "12", "-preset", "fast", "-pix_fmt", "yuv444p", p_])
+        if any(f0 < e["f1"] and e["f0"] < f1 for e in cuts):
+            raise SystemExit(f"fx: cutaway {c['src']} overlaps another cutaway")
+        cuts.append(dict(name=os.path.basename(src_p), f0=f0, f1=f1, w=W, h=H, f=p_))
+        log.append(f"cutaway {os.path.basename(src_p)} {f0 / FPS:.2f}-{f1 / FPS:.2f}s")
     logos = [l for l in logos if not any(c["f0"] / FPS - 0.01 <= l[0] < c["f1"] / FPS for c in cards)]
     for l in logos:
         for c in cards:
@@ -337,9 +359,9 @@ def build(proj, cfg, base, caps, composed=False):
         log.append(f"logo pops at " + ", ".join(f"{l[0]:.2f}s" for l in logos))
 
     # --- render the picture
-    state = {}
+    state, cstate = {}, {}
 
-    def card_frame(c, fi):
+    def card_frame(c, fi, state=state):
         k = fi - c["f0"]
         if "img" in c:
             p = k / max(1, c["f1"] - c["f0"] - 1); z = 1 + (c["zend"] - 1) * (p * p * (3 - 2 * p))
@@ -379,6 +401,9 @@ def build(proj, cfg, base, caps, composed=False):
             bg = Image.eval(bg, lambda v: int(v * 0.72))
             bg.paste(fr.resize((round(W * z), round(H * z)), Image.BILINEAR), (round(-x0 * z), round(-y0 * z)))
             fr = bg
+        cw_ = next((c for c in cuts if c["f0"] <= fi < c["f1"]), None)
+        if cw_:
+            fr = card_frame(cw_, fi, cstate)
         fr = fr.convert("RGBA")
         c = next((c for c in cards if c["f0"] <= fi < c["f1"]), None)
         if c:
@@ -399,9 +424,10 @@ def build(proj, cfg, base, caps, composed=False):
             fr = Image.alpha_composite(fr, title)
         enc.stdin.write(fr.convert("RGB").tobytes())
     enc.stdin.close(); enc.wait(); dec.kill()
-    if state.get("p"):
-        state["p"].kill()
+    for st_ in (state, cstate):
+        if st_.get("p"):
+            st_["p"].kill()
     print("fx: " + "; ".join(log) + f" -> {out}")
     json.dump({"title_end": TITLE_END, "cards": [[c["f0"] / FPS, c["f1"] / FPS] for c in cards],
-               "logos": [l[:2] for l in logos], "zoom": zplan}, open(os.path.join(work, "fx.json"), "w"))
+               "logos": [l[:2] for l in logos], "cutaways": [[c["f0"] / FPS, c["f1"] / FPS] for c in cuts], "zoom": zplan}, open(os.path.join(work, "fx.json"), "w"))
     return out
