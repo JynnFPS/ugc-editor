@@ -38,12 +38,16 @@ Settings come in layers, each overriding the one before: `rules.toml` (house) ->
    (screen-recording / greenscreen / broll + length); images go to `assets/`. Exact duplicates stay in the
    inbox. `--undo` reverses the last batch.
 3. **Project:** `$UGC new <Client>/raw/<clip>` (adds `--script script.txt` when the user gives the script;
-   alignment is then exact). Per-video overrides go in `<Client>/edits/<clip>/project.toml`.
+   alignment is then exact). Several clips that make one video (parts, or takes to choose from):
+   `$UGC new <Client>/raw/<a> <Client>/raw/<b> ...` joins them in that order. Per-video overrides go in `<Client>/edits/<clip>/project.toml`.
 4. **Edit:** `$UGC all <Client>/edits/<clip>` = ingest -> words -> cut -> render -> verify.
    Or stage by stage: `ingest`, `words`, `cut`, `captions` (check only), `layout` (with a scenes.toml), `render`, `verify`.
+   Many clips: `$UGC batch <Client>` edits every new raw clip, 2 at a time. To check a cut fast before the full render:
+   `$UGC preview <project>` (cut + captions, half size, seconds).
 5. **Retakes and trims:** after `words`, read `<project>/edit.txt` (one sentence per line). Lines starting with
-   `#? ` are suspected retakes (the next line restarts them) and get cut. Check that each one really is a
-   retake. To cut text, delete it or prefix the line with `#`. Never reword. Then `cut` and `render` again.
+   `#? ` are retakes that weren't the best take (of each run of attempts at the same sentence, the editor keeps
+   the complete one with the fewest ums, stutters and unsure words; a false start mid-line gets its own line).
+   Check each choice. To cut text, delete it or prefix the line with `#`. Never reword. Then `cut` and `render` again.
 6. The export lands in `<project>/out/`, `<Client>/finished/<today>/` and the Desktop's **Today's Work/<Client>/**.
    **Any final export made another way** (a custom script, a re-render, a version the user approved) goes in
    `<Client>/finished/<today>/` (or the client's old `finished videos/<today>/`); then run `$UGC today` so it shows
@@ -79,8 +83,11 @@ before every edit, so nobody has to repeat themselves.
    checker itself). A missing or cut-off word does. When unsure, re-transcribe that stretch of the
    **source** too: if the source sounds the same, it's how the speaker talks, not a cut.
 4. **Read the sheet image:** the captions sit on the cyan centre line, low and clear of the tinted red. Also
-   look for a hand reaching toward the phone at a clip's start or end (that motion is silent, so no audio
-   check sees it). If you find one, tell the user, or cut it with `#` in edit.txt when it's a whole line.
+   look for a hand reaching toward the phone at a clip's start or end. Verify's **hand-reach check** flags clip
+   edges with sudden silent motion and saves their frames (`<name>_reach.jpg`): look at each; a real reach gets
+   cut (`#` in edit.txt when it's a whole line) or reported, a talking gesture is fine.
+5. **Reference:** when the campaign has research, verify compares length, shot pace and talking speed with the
+   creator; act on its hints when they fit the brief.
 
 ## References and the web
 
@@ -115,10 +122,24 @@ captions); `ugc layout <project>` runs that step alone. The format is documented
   per scene that the cutout covers no face or main subject. App demos play full screen (never a small phone);
   pick `offset` so the caption line falls on blank app background.
 
-## Not built yet (say so if the user asks for these)
+## Effects, captions, music, variants, b-roll
 
-Punch-in zooms, demo cards and logo pops. If the person has older scripts that did these (their notes.md may say
-where), port them into the editor instead of running the old scripts.
+- **[fx] in project.toml / client.toml** (format at the top of `scripts/ugc/fx.py`): hook `title` (TikTok Sans Black,
+  yellow or white, ALL CAPS, top of frame for ~3-5 s, the shot punches in so the brows sit under it), `zoom` (punch-ins
+  on jump cuts, face-anchored, chin kept above captions), `[fx.logo]` (pops when the brand is said),
+  `[[fx.card]]` (app demo / screenshot card over the speaker at a phrase), `[[fx.cutaway]]` (b-roll full screen at a
+  phrase). The face is tracked with Apple Vision; the render fails on red zone, face or caption overlaps.
+- **Caption highlights:** `[captions] highlight = "key"` (one word: listed `highlight_words` like the brand, numbers,
+  else a long word) or `"spoken"` (the word being said lights up); `highlight_color`.
+- **Music:** `[audio] music` starts where the most beats land on the cuts (`music_sync = "cuts"`), or put the drop on a
+  line with `music_drop_at = "<words>"`, or `music_start = <s>`.
+- **Hook variants:** `[[variant]]` tables in project.toml, each with a `label` and any settings (e.g.
+  `fx = { title = "..." }`); `$UGC variants <project>` renders `<name>_hookB.mp4` ... for testing hooks.
+- **B-roll:** `$UGC broll <project>` lists the campaign's broll/ and assets/ videos (descriptions in
+  `<Client>/broll/index.json`; a sheet for new ones: look at it and describe them there) next to the lines with
+  times. Pick cutaways that match what's said and write them as `[[fx.cutaway]]`.
+- **Slash commands** the user may type: /edit /sort /research /new-client /today /review /remember /deliver /brief
+  /cleanup /setup (files in the repo's `commands/`).
 
 ## This person's own files (never in the repo)
 

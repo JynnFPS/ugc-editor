@@ -152,8 +152,14 @@ def _asset(proj, p):
     raise SystemExit(f"fx: can't find {p} in the campaign's assets/ or the project folder")
 
 
+NUMS = {str(i): w for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen "
+                                         "fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())}
+
+
 def _norm(w):
-    return w.lower().strip(".,?!:;\"'")
+    """for matching spoken words: lower case, no punctuation, "1" = "one" """
+    w = w.lower().strip(".,?!:;\"'")
+    return NUMS.get(w, w)
 
 
 # ------------------------------------------------------------------ build

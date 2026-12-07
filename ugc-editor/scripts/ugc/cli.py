@@ -11,6 +11,7 @@
   ugc render <project>        captions + audio chain (+ music) -> out/<name>.mp4
   ugc variants <project>      render each [[variant]] in project.toml (e.g. other hook titles) as out/<name>_<label>.mp4
   ugc broll <project>         list b-roll clips (with descriptions) next to the transcript lines, for cutaways
+  ugc compare <project>       this edit vs the researched creator (length, shot pace, words/s)
   ugc verify <project>        red-zone sheet, word check, sync check, loudness, pause scan
   ugc all <project>           ingest -> words -> cut -> render -> verify
   ugc batch <Client> [clips] [--jobs 2]   edit every new raw clip (or the ones named), several at a time
@@ -139,6 +140,7 @@ def main(argv=None):
         "captions": lambda: __import__("ugc.captions", fromlist=["x"]).plan(proj, cfg, report=True),
         "layout": lambda: __import__("ugc.layout", fromlist=["x"]).layout(proj, cfg),
         "render": lambda: __import__("ugc.render", fromlist=["x"]).render(proj, cfg),
+        "compare": lambda: __import__("ugc.compare", fromlist=["x"]).main(proj, rest),
         "preview": lambda: __import__("ugc.render", fromlist=["x"]).render(proj, cfg, preview=True),
         "verify": lambda: __import__("ugc.verify", fromlist=["x"]).verify(proj, cfg, "--fast" in rest),
     }

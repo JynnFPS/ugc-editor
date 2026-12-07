@@ -30,5 +30,9 @@ Use the ugc-editor skill. Launcher: `UGC=~/.claude/skills/ugc-editor/bin/ugc`.
    - **To copy this in ugc-editor:** exact `project.toml` / `scenes.toml` settings to use, and anything the editor
      can't do yet. House rules stay: TikTok Sans Bold captions and the red zone are locked; if the creator does
      something different (another font, captions in the red zone), say so and ask the user before changing anything.
-5. With a client, also copy `style.md` to `<Client>/references/style.md` (the client's style; edits read it).
+5. With a client, also copy `style.md` to `<Client>/references/style.md`, and write
+   `<Client>/references/style.toml`: the parts of "To copy this in ugc-editor" that are editor settings (same keys as
+   `rules.toml`, e.g. `[captions] highlight`, `[fx] zoom / zoom_every / title_style`, `[cuts] max_pause`), each with a
+   short comment. The editor applies style.toml to every edit of that client automatically (client.toml still wins).
+   Never put locked keys (caption font/weight) in it. Tell the user what it will change.
 6. **Reply** with the 5-8 most useful findings and the path to `style.md`. Don't paste the whole file.

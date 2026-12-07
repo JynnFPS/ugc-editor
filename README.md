@@ -22,7 +22,7 @@ editor/                     this repo
   CLAUDE.md                 first-run welcome: Claude reads it when opened in this folder
   pyproject.toml, uv.lock   Python env (.venv, made by `uv sync`)
   setup.sh                  install: Python env + links into ~/.claude (then /setup in Claude Code)
-  commands/                 slash commands: /setup /research /new-client /edit /sort /today (linked into ~/.claude/commands)
+  commands/                 slash commands: /setup /edit /sort /research /new-client /today /review /remember /deliver /brief /cleanup (linked into ~/.claude/commands)
   ugc-editor/               the skill (linked into ~/.claude/skills/ugc-editor)
     SKILL.md                what Claude reads: when to use it, workflow, rules, QA
     rules.toml              house rules (red zone, captions, cuts, audio)
@@ -64,6 +64,11 @@ Code just say "edit these", "sort my clips", "download this reel".
 | `/edit <Client>` | sorts the inbox and edits every new raw clip, using the client's `style.md` |
 | `/sort <Client>` | names and files the inbox only |
 | `/today` | puts today's finished edits from every campaign in the Desktop's Today's Work folder |
+| `/review` | a page with today's edits from every campaign: play, approve, leave notes; then the notes get acted on |
+| `/remember <rule> [for <Client>]` | saves a lasting preference so every future edit follows it |
+| `/deliver <Client>` | uploads finished edits to the client's Google Drive folder (asks first) |
+| `/brief <Client>` | turns a client brief (PDF, doc, message) into that campaign's rules and settings |
+| `/cleanup` | shows what fills the disk and frees space by deleting only files the editor can rebuild |
 | `/setup` | checks the install and personalises it: campaigns, client rules, your editing preferences |
 
 The command files are in [commands/](commands/). Client-wide settings go in `<Client>/client.toml` (same keys as
@@ -104,6 +109,8 @@ Or one stage at a time (each reads the previous stage's files, so any stage can 
 | Cut | `ugc cut P` | `work/clips.json`, `work/cut.mov` |
 | Captions | `ugc captions P` | `work/captions.json` + images; checks the red zone, renders nothing |
 | Render | `ugc render P` | `out/<name>.mp4` |
+| Preview | `ugc preview P` | `out/<name>_preview.mp4`: cut + captions, half size, in seconds |
+| Variants | `ugc variants P` | one export per `[[variant]]` (e.g. other hook titles) |
 | Verify | `ugc verify P [--fast]` | `out/qa/<name>_verify.txt`, `out/qa/<name>_sheet.jpg` |
 
 ## Today's Work

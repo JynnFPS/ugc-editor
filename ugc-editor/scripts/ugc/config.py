@@ -1,6 +1,7 @@
 """Settings, in layers (each overrides the one before):
   rules.toml                       house rules, in the repo
   ~/.ugc-editor/settings.toml      this computer's / this person's settings (written by /setup)
+  <Client>/references/style.toml   the researched creator's style, as settings (written by /research)
   <Client>/client.toml             one client's settings
   <project>/project.toml           one video's settings
 plus the safe-zone checker. [folders] root in settings.toml says where client folders live."""
@@ -43,7 +44,7 @@ LOCKED = [("captions", "font"), ("captions", "weight")]     # house rules a proj
 
 
 def load(project_dir=None):
-    """rules.toml <- settings.toml <- <Client>/client.toml (project in <Client>/edits/) <- project.toml."""
+    """rules.toml <- settings.toml <- style.toml <- client.toml (project in <Client>/edits/) <- project.toml."""
     with open(os.path.join(EDITOR, "rules.toml"), "rb") as f:
         house = tomllib.load(f)
     cfg = house
@@ -51,7 +52,9 @@ def load(project_dir=None):
     if project_dir:
         parent = os.path.dirname(os.path.abspath(project_dir))
         if os.path.basename(parent) == "edits":
-            layers.append(os.path.join(os.path.dirname(parent), "client.toml"))
+            camp = os.path.dirname(parent)
+            layers.append(os.path.join(camp, "references", "style.toml"))   # written by /research (copy a creator)
+            layers.append(os.path.join(camp, "client.toml"))
         layers.append(os.path.join(project_dir, "project.toml"))
     for p in layers:
         if not os.path.exists(p):

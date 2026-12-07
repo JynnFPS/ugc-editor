@@ -155,6 +155,8 @@ def verify(proj, cfg, fast=False):
                + ("".join(f"\n    clip {k} {side} at {t}s ({r}x its usual motion)" for k, side, t, r in rch)
                   + f"\n    frames: {os.path.join(qa, name + '_reach.jpg')}  (look: a hand reaching for the phone? cut it)"
                   if rch else "  ok"))
+    from . import compare
+    rep += compare.lines(proj)
     rep.append(f"  red-zone sheet: {os.path.join(qa, name + '_sheet.jpg')}")
     txt = "\n".join(rep); open(os.path.join(qa, f"{name}_verify.txt"), "w").write(txt + "\n"); print(txt)
     if bad:
