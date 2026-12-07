@@ -42,6 +42,10 @@ break_on_punctuation = true # a caption never runs across . , ? ! : ;
 break_on_pause = 0.35       # nor across a pause this long (s, after cutting)
 hold_max = 0.5              # a caption stays up into a gap of at most this long, else ends 0.2 s after its last word
 case = "as_spoken"          # as_spoken | lower | upper
+highlight = "none"          # none | key (one key word per caption: a listed word, a number, else a long word)
+                            # | spoken (the word being said lights up)
+highlight_color = [255, 222, 40]
+highlight_words = []        # always highlighted when said, e.g. the brand: ["Acme"]
 
 # ---------------------------------------------------------------------------------------------
 [cuts]

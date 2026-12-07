@@ -117,8 +117,13 @@ def word_times(proj, cfg):
 
 
 def sentences(words):
+    """Sentences by end punctuation; a sentence that restarts its own first 3 words mid-way ("So the best app is
+    So the best app for this...") is split there, so the false start becomes its own line (and a retake)."""
     out, cur = [], []
     for i, w in enumerate(words):
+        if len(cur) >= 3 and [norm(words[j]["w"]) for j in cur[:3]] == \
+                [norm(x["w"]) for x in words[i:i + 3]]:
+            out.append(cur); cur = []
         cur.append(i)
         if w["w"][-1:] in ".?!":
             out.append(cur); cur = []
@@ -131,22 +136,56 @@ def norm(t):
     return re.sub(r"[^a-z0-9']", "", t.lower().replace("’", "'"))
 
 
-def write_edit_txt(proj, words):
-    """One sentence per line. Likely retakes (a sentence restarted by the next one) start with '#? ' = dropped."""
-    sents = sentences(words)
-    lines = []
-    for k, idx in enumerate(sents):
-        text = " ".join(words[i]["w"] for i in idx)
-        retake = False
-        if k + 1 < len(sents):
-            a = [norm(words[i]["w"]) for i in idx]; b = [norm(words[i]["w"]) for i in sents[k + 1]]
+FILLER = {"um", "uh", "umm", "uhh", "erm", "er", "ah", "hmm"}
+
+
+def _take_score(words, idx, ref):
+    """Higher = cleaner take: complete, no fillers, no stutters ("I I"), confidently aligned words."""
+    ws = [norm(words[i]["w"]) for i in idx]
+    complete = len(idx) >= 0.75 * ref and words[idx[-1]]["w"].rstrip()[-1:] in ".?!"
+    fillers = sum(w in FILLER for w in ws)
+    stutters = sum(a == b for a, b in zip(ws, ws[1:]))
+    shaky = sum((words[i].get("score") or 0) < 0.4 for i in idx)
+    return (3 if complete else 0) - 2 * fillers - 2 * stutters - 0.5 * shaky
+
+
+def retakes(words, sents):
+    """Sentences that the next sentence restarts the same way form a chain of takes. Keep the best take of each
+    chain (complete, fewest fillers/stutters/unsure words; ties go to the later take), mark the others."""
+    starts = lambda k: [norm(words[i]["w"]) for i in sents[k][:3]]
+    drop, k, notes = set(), 0, []
+    while k < len(sents):
+        chain = [k]
+        while chain[-1] + 1 < len(sents):
+            a, b = starts(chain[-1]), starts(chain[-1] + 1)
             n = min(3, len(a), len(b))
-            retake = n >= 2 and a[:n] == b[:n]                 # next sentence restarts the same way
-        lines.append(("#? " if retake else "") + text)
+            if n >= 2 and a[:n] == b[:n]:
+                chain.append(chain[-1] + 1)
+            else:
+                break
+        if len(chain) > 1:
+            ref = len(sents[chain[-1]])                       # the last take is usually the finished one
+            sc = {j: _take_score(words, sents[j], ref) for j in chain}
+            best = max(chain, key=lambda j: (sc[j], j))
+            drop |= set(chain) - {best}
+            notes.append(f"take {chain.index(best) + 1} of {len(chain)} kept: " +
+                         " ".join(words[i]["w"] for i in sents[best])[:60])
+        k = chain[-1] + 1
+    return drop, notes
+
+
+def write_edit_txt(proj, words):
+    """One sentence per line. Retakes: of each run of attempts at the same sentence, every take but the best starts
+    with '#? ' (= dropped)."""
+    sents = sentences(words)
+    drop, notes = retakes(words, sents)
+    lines = [("#? " if k in drop else "") + " ".join(words[i]["w"] for i in idx) for k, idx in enumerate(sents)]
+    for n_ in notes:
+        print(f"   retakes: {n_}")
     path = os.path.join(proj, "edit.txt")
     head = ("# Edit by deleting text: remove a line (or words in it) to cut them from the video.\n"
-            "# Lines starting with # are cut. '#? ' marks a likely retake (the next line restarts it): delete the\n"
-            "# '#? ' to keep it. Don't reword anything; only delete.\n")
+            "# Lines starting with # are cut. '#? ' marks a retake that wasn't the best take of that sentence: delete\n"
+            "# the '#? ' to keep it (and add '#' to the take you don't want). Don't reword anything; only delete.\n")
     open(path, "w").write(head + "\n".join(lines) + "\n")
     n = sum(l.startswith("#?") for l in lines)
     print(f"   edit.txt: {len(lines)} sentences" + (f", {n} likely retakes marked '#?' (cut unless you unmark them)" if n else ""))

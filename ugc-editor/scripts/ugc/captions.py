@@ -8,6 +8,7 @@ Rules ([captions] in rules.toml):
 - Every caption image is checked against the red zone; the render fails if one touches it.
 """
 import json
+import re
 import os
 
 import numpy as np
@@ -39,7 +40,8 @@ class Style:
     def width(self, words):
         return self.font.getlength(self.text(words)) + 2 * self.C["stroke"]
 
-    def image(self, text):
+    def image(self, text, hi=()):
+        """The caption; words at the indexes in `hi` are drawn in highlight_color."""
         C, f, pad = self.C, self.font, self.pad
         l, t, r, b = f.getbbox(text, stroke_width=C["stroke"])
         im = Image.new("RGBA", (r - l + 2 * pad, b - t + 2 * pad), (0, 0, 0, 0))
@@ -49,8 +51,14 @@ class Style:
             ImageDraw.Draw(sh).text((xy[0] + 2, xy[1] + 4), text, font=f, fill=(0, 0, 0, 150),
                                     stroke_width=C["stroke"], stroke_fill=(0, 0, 0, 150))
             im = Image.alpha_composite(im, sh.filter(ImageFilter.GaussianBlur(5)))
-        ImageDraw.Draw(im).text(xy, text, font=f, fill=tuple(C["fill"]) + (255,),
-                                stroke_width=C["stroke"], stroke_fill=tuple(C["stroke_fill"]) + (255,))
+        d = ImageDraw.Draw(im)
+        d.text(xy, text, font=f, fill=tuple(C["fill"]) + (255,),
+               stroke_width=C["stroke"], stroke_fill=tuple(C["stroke_fill"]) + (255,))
+        ws = text.split(" ")
+        for i in hi:
+            x = xy[0] + f.getlength(" ".join(ws[:i]) + (" " if i else ""))
+            d.text((x, xy[1]), ws[i], font=f, fill=tuple(C.get("highlight_color", [255, 222, 40])) + (255,),
+                   stroke_width=C["stroke"], stroke_fill=tuple(C["stroke_fill"]) + (255,))
         return im
 
     def place(self, im):
@@ -129,6 +137,28 @@ def group(words, st, C, zone):
     return [g for ph in merged for g in _chunk(ph, fits, lo, hi)]
 
 
+STOP = set("the a an and or but so to of in on at for with this that these those it its is are was were be been "
+           "i you he she we they my your our their me him her them what when where which who how why just like really "
+           "very about from into over then than there here have has had do does did not no yes can will would could "
+           "should because if as by up out all some any more most get got make made going gonna want".split())
+
+
+def key_word(ws, C):
+    """Index of the word to highlight in a caption, or None: a brand/listed word, else a number or money amount,
+    else the longest word of 7+ letters that isn't filler."""
+    nw = [re.sub(r"[^a-z0-9$%']", "", w.lower()) for w in ws]
+    listed = {re.sub(r"[^a-z0-9$%']", "", w.lower()) for w in C.get("highlight_words", [])}
+    for i, w in enumerate(nw):
+        if w and w in listed:
+            return i
+    for i, w in enumerate(nw):
+        if re.search(r"\d|\$|%", w) or w in ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+                                               "ten", "hundred", "thousand", "million", "billion"):
+            return i
+    cands = [(len(w), i) for i, w in enumerate(nw) if len(w) >= 7 and w not in STOP]
+    return max(cands)[1] if cands else None
+
+
 def plan(proj, cfg, report=False):
     work = os.path.join(proj, "work")
     C, FPS = cfg["captions"], cfg["video"]["fps"]
@@ -148,17 +178,33 @@ def plan(proj, cfg, report=False):
         text = st.text([x["w"] for x in g])
         im = st.image(text); x, y = st.place(im)
         zone.check(np.asarray(im)[:, :, 3], x, y, f'caption "{text}"')
+        mode = C.get("highlight", "none")
+        if mode == "key" and (kw := key_word(text.split(" "), C)) is not None:
+            im = st.image(text, (kw,))
         path = os.path.join(work, "caps", f"{k:03d}.png"); im.save(path)
-        caps.append({"s": snap(max(0.0, s if k else 0.0)), "e": snap(end), "text": text, "png": path, "x": x, "y": y,
-                     "w": im.size[0], "h": im.size[1]})
+        c0 = {"s": snap(max(0.0, s if k else 0.0)), "e": snap(end), "text": text, "png": path, "x": x, "y": y,
+              "w": im.size[0], "h": im.size[1]}
+        if mode == "spoken" and len(g) > 1:                    # the word being said lights up
+            for i, wd in enumerate(g):
+                a = c0["s"] if i == 0 else snap(wd["s"])
+                b = c0["e"] if i == len(g) - 1 else snap(g[i + 1]["s"])
+                if b <= a:
+                    continue
+                pi = os.path.join(work, "caps", f"{k:03d}_{i}.png"); st.image(text, (i,)).save(pi)
+                caps.append(dict(c0, s=a, e=b, png=pi, word=i))
+        else:
+            caps.append(c0)
     for a, b in zip(caps, caps[1:]):                          # never two on screen at once
         a["e"] = min(a["e"], b["s"])
     json.dump(caps, open(os.path.join(work, "captions.json"), "w"), indent=1)
     if report:
+        caps_ = caps
+        caps = [c for c in caps if c.get("word", 0) == 0]         # one per caption (spoken mode has one per word)
         n = [len(c["text"].split()) for c in caps]
         print(f"captions: {len(caps)} captions, words per caption {dict(sorted({k: n.count(k) for k in set(n)}.items()))}, "
               f"widest {max(c['w'] for c in caps)} px image, all clear of the red zone")
         singles = [c["text"] for c in caps if len(c["text"].split()) < C["min_words"]]
         if singles:
             print(f"   single-word captions (nothing to pair with across punctuation/pause): {singles}")
+        caps = caps_
     return caps

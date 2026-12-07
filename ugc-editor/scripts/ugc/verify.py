@@ -45,6 +45,35 @@ def sheet(out, clips, caps, cfg, path):
     sh.save(path, quality=85)
 
 
+def reach(work, clips, fps, path):
+    """Silent motion the audio checks can't see: a hand reaching toward the phone at a clip's start or end.
+    Flags a clip edge (its first or last 0.3 s) whose frame-to-frame motion is far above that clip's own typical
+    motion, and saves the flagged edges' frames side by side to `path`."""
+    w, h = 54, 96
+    raw = media.run([media.FF, "-v", "error", "-i", os.path.join(work, "cut.mov"), "-vf", f"scale={w}:{h},format=gray",
+                     "-f", "rawvideo", "-"], text=False).stdout
+    fr = np.frombuffer(raw, np.uint8).reshape(-1, h, w).astype(np.float32)
+    mo = np.concatenate([[0.0], np.abs(np.diff(fr, axis=0)).mean(axis=(1, 2))])
+    edge = round(0.3 * fps); flags = []
+    for k, c in enumerate(clips):
+        a = round(c["pieces"][0]["out"] * fps); b = round(c["pieces"][-1]["out"] * fps) + c["pieces"][-1]["frames"]
+        if b - a < 3 * edge:
+            continue
+        base = max(1.0, float(np.median(mo[a + 1:b])))
+        for side, seg, at in (("start", mo[a + 1:a + edge], a), ("end", mo[b - edge:b], b - 1)):
+            if len(seg) and seg.max() > 3.0 * base and seg.max() > 6.0:
+                flags.append((k + 1, side, round(at / fps, 2), round(float(seg.max() / base), 1), at))
+    if flags:
+        tiles = [Image.fromarray(np.frombuffer(media.run([media.FF, "-v", "error", "-ss", f"{f[4] / fps:.3f}", "-i",
+                 os.path.join(work, "cut.mov"), "-frames:v", "1", "-vf", "scale=270:480", "-f", "rawvideo", "-pix_fmt",
+                 "rgb24", "-"], text=False).stdout, np.uint8).reshape(480, 270, 3)) for f in flags[:16]]
+        sh = Image.new("RGB", (270 * len(tiles), 480))
+        for i, t in enumerate(tiles):
+            sh.paste(t, (270 * i, 0))
+        sh.save(path, quality=85)
+    return [f[:4] for f in flags]
+
+
 def sync(work, clips, fps):
     src = media.pcm(os.path.join(work, "src30.mov")); cut = media.pcm(os.path.join(work, "cut.mov"))
     SR, R = media.SR, int(0.1 * media.SR)
@@ -112,6 +141,7 @@ def verify(proj, cfg, fast=False):
     eb = media.run([media.FF, "-nostats", "-i", out, "-af", "ebur128=peak=true", "-f", "null", "-"]).stderr
     I = re.findall(r"I:\s+(-?[\d.]+) LUFS", eb)[-1]; pk = re.findall(r"Peak:\s+(-?[\d.]+) dBFS", eb)[-1]
     ratio, diffs = words_check(out, clips, cfg, fast)
+    rch = reach(work, clips, fps, os.path.join(qa, f"{name}_reach.jpg"))
 
     rep = [f"{os.path.basename(out)}",
            f"  length {media.duration(out):.2f}s, {len(clips)} clips, {len(caps)} captions",
@@ -121,6 +151,10 @@ def verify(proj, cfg, fast=False):
            f"  pauses >= {cfg['cuts']['max_pause']}s left: {len(ps)}" + (f"  {ps[:10]}" if ps else ""),
            f"  words: match {ratio}, {len(diffs)} differences (whisper rewording is noise; a missing word is not)"]
     rep += ["    " + d for d in diffs]
+    rep.append(f"  hand-reach check: {len(rch)} clip edges with sudden silent motion"
+               + ("".join(f"\n    clip {k} {side} at {t}s ({r}x its usual motion)" for k, side, t, r in rch)
+                  + f"\n    frames: {os.path.join(qa, name + '_reach.jpg')}  (look: a hand reaching for the phone? cut it)"
+                  if rch else "  ok"))
     rep.append(f"  red-zone sheet: {os.path.join(qa, name + '_sheet.jpg')}")
     txt = "\n".join(rep); open(os.path.join(qa, f"{name}_verify.txt"), "w").write(txt + "\n"); print(txt)
     if bad:
