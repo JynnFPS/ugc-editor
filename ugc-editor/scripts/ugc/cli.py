@@ -16,6 +16,7 @@
   ugc research <reel links | @handle> [--client Name] [-n 8]
                               pull Instagram reels (links, or an account's recent ones) and measure their editing
   ugc today [--install]       mirror every campaign's finished edits from today into ~/Desktop/Today's Work
+  ugc cleanup [<Campaign>] [--apply]   what takes disk space; --apply deletes rebuildable work files only
   ugc doctor [--json]         check the install (ffmpeg, env, skill + slash-command links, settings, clients)
   ugc browser login <url>     open the editor's own browser so YOU can sign in (Pinterest, Instagram ...)
   ugc browser shot <url> [-o file.png]      screenshot a page with that signed-in browser
@@ -72,7 +73,20 @@ name = "{name}"
     print(f"project {proj}\n  source -> {raw}")
 
 
+def _quiet():
+    """Hide library noise (torchcodec / pyannote / lightning) that means nothing for the editor."""
+    import logging
+    import warnings
+    warnings.filterwarnings("ignore", message=r"(?s).*torchcodec")
+    warnings.filterwarnings("ignore", module=r"(pyannote|lightning|pytorch_lightning|torchaudio|speechbrain|whisperx)")
+    warnings.filterwarnings("ignore", category=UserWarning, module=r"torch")
+    for n in ("whisperx", "lightning", "lightning.pytorch", "pytorch_lightning", "lightning_fabric", "pyannote", "speechbrain"):
+        logging.getLogger(n).setLevel(logging.ERROR)
+    os.environ.setdefault("PYTHONWARNINGS", "ignore")
+
+
 def main(argv=None):
+    _quiet()
     argv = sys.argv[1:] if argv is None else argv
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(__doc__); return
@@ -86,6 +100,8 @@ def main(argv=None):
         return organize.undo(args[0]) if "--undo" in args else organize.sort(args[0], config.load(), "--dry-run" in args)
     if cmd == "ref":
         from . import refs; return refs.main(args)
+    if cmd == "cleanup":
+        from . import cleanup; return cleanup.main(args)
     if cmd == "today":
         from . import today; return today.main(args)
     if cmd == "doctor":
