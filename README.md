@@ -11,7 +11,7 @@ editor/                     this repo
   README.md
   pyproject.toml, uv.lock   Python env (.venv, made by `uv sync`)
   setup.sh                  install: Python env + links into ~/.claude (then /setup in Claude Code)
-  commands/                 slash commands: /setup /research /new-client /edit /sort (linked into ~/.claude/commands)
+  commands/                 slash commands: /setup /research /new-client /edit /sort /today (linked into ~/.claude/commands)
   ugc-editor/               the skill (linked into ~/.claude/skills/ugc-editor)
     SKILL.md                what Claude reads: when to use it, workflow, rules, QA
     rules.toml              house rules (red zone, captions, cuts, audio)
@@ -52,6 +52,7 @@ Code just say "edit these", "sort my clips", "download this reel".
 | `/new-client <Name> [reel links or @account]` | makes the client folder, and researches who to copy |
 | `/edit <Client>` | sorts the inbox and edits every new raw clip, using the client's `style.md` |
 | `/sort <Client>` | names and files the inbox only |
+| `/today` | puts today's finished edits from every campaign in the Desktop's Today's Work folder |
 | `/setup` | checks the install and personalises it: campaigns, client rules, your editing preferences |
 
 The command files are in [commands/](commands/). Client-wide settings go in `<Client>/client.toml` (same keys as
@@ -96,11 +97,10 @@ Or one stage at a time (each reads the previous stage's files, so any stage can 
 
 ## Today's Work
 
-`ugc today` puts every campaign's finished edits from today in one folder, `~/Desktop/Today's Work/<Campaign>/`
+`/today` (or `ugc today`) puts every campaign's finished edits from today in one folder, `~/Desktop/Today's Work/<Campaign>/`
 (change it with `[today] folder` in `~/.ugc-editor/settings.toml`). The files are hard links: real videos that take
-no extra space. When the day changes, yesterday's leave; the originals stay in each campaign's `finished/<date>/`.
-Renders add theirs straight away; `ugc today --install` also keeps it updated in the background (every 2 minutes and
-at login), `--uninstall` stops that.
+no extra space. Each run also clears out yesterday's; the originals stay in each campaign's `finished/<date>/`.
+Renders add theirs straight away. (Optional: `ugc today --install` runs it in the background every 2 minutes.)
 
 ## Editing by deleting text
 

@@ -37,9 +37,8 @@ Never write campaign names, client details or personal paths into the repo.
    - Speech language [English] -> `[words] language`.
    - Default music bed [none] -> `[audio] music`.
    Locked, don't offer to change: TikTok Sans Bold captions, the red zone.
-6. **Today's Work folder:** every finished edit from today also appears in one folder (default `~/Desktop/Today's Work`,
-   `[today] folder` in settings.toml), emptied each new day. Ask where they want it, and whether it should update by
-   itself in the background (`$UGC today --install`, a login item running every 2 minutes; ask before running it).
+6. **Today's Work folder:** /today puts every finished edit from today in one folder (default `~/Desktop/Today's Work`,
+   `[today] folder` in settings.toml); yesterday's leave each time it runs. Ask where they want it.
 7. **Optional sign-ins** (nothing needs them): Instagram, to research more than an account's first ~12 posts;
    Pinterest, to pull pins for picture-grid backgrounds. If they want one: `$UGC browser login <site>` opens a
    window where they sign in themselves. Never type or ask for their password.

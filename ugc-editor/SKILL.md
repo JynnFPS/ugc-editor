@@ -47,7 +47,7 @@ Settings come in layers, each overriding the one before: `rules.toml` (house) ->
 6. The export lands in `<project>/out/`, `<Client>/finished/<today>/` and the Desktop's **Today's Work/<Client>/**.
    **Any final export made another way** (a custom script, a re-render, a version the user approved) goes in
    `<Client>/finished/<today>/` (or the client's old `finished videos/<today>/`); then run `$UGC today` so it shows
-   up in Today's Work. That folder holds only today's finished edits and empties itself when the day changes.
+   up in Today's Work (the user can also type /today). That folder holds only today's finished edits; each run clears out older days'.
 
 ## Rules (rules.toml; don't relax them)
 
