@@ -46,7 +46,9 @@ def _audio_graph(cfg, total, music, tail, mi=2):
     return ";".join(g)
 
 
-def render(proj, cfg):
+def render(proj, cfg, preview=False):
+    """preview=True: a fast check of the cut and captions only (no layout/effects, half size, quick encode,
+    one-pass loudness) -> out/<name>_preview.mp4, not filed anywhere."""
     work = os.path.join(proj, "work")
     FPS = cfg["video"]["fps"]; A = cfg["audio"]; X = cfg["export"]
     clips = json.load(open(os.path.join(work, "clips.json"))); total = clips["total"]
@@ -56,11 +58,13 @@ def render(proj, cfg):
     music = os.path.expanduser(A.get("music") or "")
     if music and not os.path.exists(music):
         raise SystemExit(f"music bed not found: {music}")
-    from . import layout as L_
-    composed = L_.layout(proj, cfg)                            # scenes.toml: backgrounds, cutout, title, headers
-    from . import fx as FX_
-    fxv = FX_.build(proj, cfg, composed or os.path.join(work, "cut.mov"), caps, composed=bool(composed))
-    composed = fxv or composed                                 # [fx]: title, zooms, cards, logo pops
+    composed = None
+    if not preview:
+        from . import layout as L_
+        composed = L_.layout(proj, cfg)                        # scenes.toml: backgrounds, cutout, title, headers
+        from . import fx as FX_
+        fxv = FX_.build(proj, cfg, composed or os.path.join(work, "cut.mov"), caps, composed=bool(composed))
+        composed = fxv or composed                             # [fx]: title, zooms, cards, logo pops
     inputs = ["-i", os.path.join(work, "cut.mov"), "-f", "concat", "-safe", "0", "-i", track]
     if composed:
         inputs += ["-i", composed]
@@ -74,6 +78,15 @@ def render(proj, cfg):
     mi = 3 if composed else 2
 
     ln = f"loudnorm=I={A['loudness']}:TP={A['true_peak']}:LRA=11"
+    if preview:
+        out_dir = os.path.join(proj, "out"); os.makedirs(out_dir, exist_ok=True)
+        out = os.path.join(out_dir, cfg.get("name", os.path.basename(proj)) + "_preview.mp4")
+        vfc = f"[1:v]fps={FPS},format=rgba[cap];[0:v][cap]overlay=0:0:eof_action=pass:format=auto,scale=540:960,format=yuv420p[v]"
+        media.run([media.FF, "-y", "-v", "error"] + inputs + ["-filter_complex", vfc + ";" + _audio_graph(cfg, total, music, ln, mi),
+                   "-map", "[v]", "-map", "[a]", "-t", f"{total:.4f}", "-c:v", "libx264", "-crf", "28", "-preset", "ultrafast",
+                   "-c:a", "aac", "-b:a", "128k", out])
+        print(f"preview: {out} ({total:.2f}s; cut + captions only, half size)")
+        return out
     j = media.run([media.FF, "-hide_banner", "-nostats"] + inputs + [      # pass 1: measure
         "-filter_complex", _audio_graph(cfg, total, music, f"{ln}:print_format=json", mi), "-map", "[a]", "-f", "null", "-"]).stderr
     m = json.loads(j[j.rindex("{"):j.rindex("}") + 1])

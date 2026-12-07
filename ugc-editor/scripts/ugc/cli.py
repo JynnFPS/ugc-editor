@@ -7,11 +7,13 @@
   ugc cut <project>           zero-dead-space cut from words + loudness -> work/cut.mov
   ugc captions <project>      plan captions, check them against the red zone (no render)
   ugc layout <project>        scenes.toml: picture grids / app demos, green-screen cutout, hook title, headers
+  ugc preview <project>       quick check: cut + captions only, half size, in seconds -> out/<name>_preview.mp4
   ugc render <project>        captions + audio chain (+ music) -> out/<name>.mp4
   ugc variants <project>      render each [[variant]] in project.toml (e.g. other hook titles) as out/<name>_<label>.mp4
   ugc broll <project>         list b-roll clips (with descriptions) next to the transcript lines, for cutaways
   ugc verify <project>        red-zone sheet, word check, sync check, loudness, pause scan
   ugc all <project>           ingest -> words -> cut -> render -> verify
+  ugc batch <Client> [clips] [--jobs 2]   edit every new raw clip (or the ones named), several at a time
   ugc client <Name>           make a client folder: inbox/ raw/ broll/ assets/ references/ edits/ finished/
   ugc sort <Client> [--dry-run]   name + file everything in <Client>/inbox by what's said (--undo reverses)
   ugc ref <url> [--client Name | --to DIR]  download a reference reel (yt-dlp) + contact sheet + transcript
@@ -90,6 +92,8 @@ def _quiet():
     for n in ("whisperx", "lightning", "lightning.pytorch", "pytorch_lightning", "lightning_fabric", "pyannote", "speechbrain"):
         logging.getLogger(n).setLevel(logging.ERROR)
     os.environ.setdefault("PYTHONWARNINGS", "ignore")
+    os.environ.setdefault("CT2_VERBOSE", "-1")              # ctranslate2: errors only (no "MPS is experimental")
+    logging.disable(logging.WARNING)                        # library info/warning logs; the editor itself uses print
 
 
 def main(argv=None):
@@ -107,6 +111,8 @@ def main(argv=None):
         return organize.undo(args[0]) if "--undo" in args else organize.sort(args[0], config.load(), "--dry-run" in args)
     if cmd == "ref":
         from . import refs; return refs.main(args)
+    if cmd == "batch":
+        from . import batch; return batch.main(args)
     if cmd == "cleanup":
         from . import cleanup; return cleanup.main(args)
     if cmd == "today":
@@ -127,6 +133,7 @@ def main(argv=None):
         "captions": lambda: __import__("ugc.captions", fromlist=["x"]).plan(proj, cfg, report=True),
         "layout": lambda: __import__("ugc.layout", fromlist=["x"]).layout(proj, cfg),
         "render": lambda: __import__("ugc.render", fromlist=["x"]).render(proj, cfg),
+        "preview": lambda: __import__("ugc.render", fromlist=["x"]).render(proj, cfg, preview=True),
         "verify": lambda: __import__("ugc.verify", fromlist=["x"]).verify(proj, cfg, "--fast" in rest),
     }
     if cmd == "variants":
