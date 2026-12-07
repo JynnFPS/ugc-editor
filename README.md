@@ -4,11 +4,22 @@ Drop raw clips in a client's inbox and tell Claude "edit these". One editor for 
 House rules live in [ugc-editor/rules.toml](ugc-editor/rules.toml); a project's `project.toml` overrides only what differs for that
 campaign or client.
 
+## Get started
+
+Get access to the repo (it's private; ask the owner), then in Claude Code, in any folder, say:
+
+> Download https://github.com/JynnFPS/ugc-editor to ~/ugc-editor and set it up
+
+or clone it yourself and open Claude Code in that folder. Claude welcomes you, installs it (`setup.sh`), asks a few
+questions (where your campaign folders go, how many campaigns and their names, your caption and cut preferences)
+and shows you around. Needs a Mac with Homebrew; Claude tells you if `ffmpeg` or `uv` is missing.
+
 ## Layout
 
 ```
 editor/                     this repo
   README.md
+  CLAUDE.md                 first-run welcome: Claude reads it when opened in this folder
   pyproject.toml, uv.lock   Python env (.venv, made by `uv sync`)
   setup.sh                  install: Python env + links into ~/.claude (then /setup in Claude Code)
   commands/                 slash commands: /setup /research /new-client /edit /sort /today (linked into ~/.claude/commands)

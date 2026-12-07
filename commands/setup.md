@@ -44,5 +44,12 @@ Never write campaign names, client details or personal paths into the repo.
    window where they sign in themselves. Never type or ask for their password.
 8. **Write `~/.ugc-editor/settings.toml`**: `[folders] root = "..."` plus only the settings they changed, each
    with a short comment. Same key names as `<repo>/ugc-editor/rules.toml`. Then `$UGC doctor` again.
-9. **Finish** with a short summary: their campaigns and folders, what's customised, and how to start:
-   drop clips in `<Client>/inbox/` and type `/edit <Client>`; `/research <reel links> for <Client>` to copy a creator.
+9. **Tour and finish.** Keep it short and friendly:
+   - Their folder tree: the campaigns root and each campaign with its subfolders, one line saying what each is for
+     (inbox = drop raw clips here; raw = talking clips, named by what's said; broll; assets; references; edits = one
+     project per video; finished/<date> = exports). Show the Today's Work folder too.
+   - The slash commands as a small table: /edit <Campaign>, /research <reel links> for <Campaign>, /new-client,
+     /sort, /today, /setup (run again any time to change answers).
+   - Their first edit, as 3 steps: drop clips in `<Campaign>/inbox/`, type `/edit <Campaign>`, find the export in
+     `<Campaign>/finished/<today>/` and in Today's Work.
+   - What was customised (only what they changed).
