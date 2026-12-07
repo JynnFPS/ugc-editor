@@ -62,6 +62,13 @@ Settings come in layers, each overriding the one before: `rules.toml` (house) ->
 - **Audio:** voice chain, then an optional music bed (`[audio] music` in project.toml: -0.7 dB, amix,
   volume=2), then loudnorm at -14 LUFS.
 
+## Learning from corrections
+
+When the user corrects an edit with something that should hold next time ("always...", "never...", "for this
+client...", or the same fix twice), save it as /remember does: the campaign's `client.md` (or `client.toml` when it's
+a setting), or `~/.ugc-editor/notes.md` / `settings.toml` for every campaign. Say where you saved it. Read those files
+before every edit, so nobody has to repeat themselves.
+
 ## QA before reporting (every time)
 
 `verify` writes `out/qa/<name>_verify.txt` and `<name>_sheet.jpg`. Then:

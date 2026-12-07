@@ -19,6 +19,7 @@
   ugc ref <url> [--client Name | --to DIR]  download a reference reel (yt-dlp) + contact sheet + transcript
   ugc research <reel links | @handle> [--client Name] [-n 8]
                               pull Instagram reels (links, or an account's recent ones) and measure their editing
+  ugc review [--notes]        review page for today's edits: play, approve, leave notes (--notes prints them)
   ugc today [--install]       mirror every campaign's finished edits from today into ~/Desktop/Today's Work
   ugc cleanup [<Campaign>] [--apply]   what takes disk space; --apply deletes rebuildable work files only
   ugc doctor [--json]         check the install (ffmpeg, env, skill + slash-command links, settings, clients)
@@ -115,6 +116,8 @@ def main(argv=None):
         from . import batch; return batch.main(args)
     if cmd == "cleanup":
         from . import cleanup; return cleanup.main(args)
+    if cmd == "review":
+        from . import review; return review.main(args)
     if cmd == "today":
         from . import today; return today.main(args)
     if cmd == "doctor":
