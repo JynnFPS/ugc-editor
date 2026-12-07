@@ -12,4 +12,5 @@ Use the ugc-editor skill and follow its workflow and QA exactly. Launcher: `UGC=
    to each project's `project.toml` / `scenes.toml` (house rules stay locked).
 3. Make a project for each raw clip that has no edit yet (or the clips named), run `$UGC all`, check `edit.txt`
    retakes, and do the full QA in the skill before reporting.
-4. Reply with each export's path in `<Client>/finished/<today>/` and anything QA flagged.
+4. Run `$UGC today` so the exports show up in the Desktop's Today's Work folder. Reply with each export's path
+   in `<Client>/finished/<today>/` and anything QA flagged.

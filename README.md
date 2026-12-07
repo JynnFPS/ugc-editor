@@ -94,6 +94,14 @@ Or one stage at a time (each reads the previous stage's files, so any stage can 
 | Render | `ugc render P` | `out/<name>.mp4` |
 | Verify | `ugc verify P [--fast]` | `out/qa/<name>_verify.txt`, `out/qa/<name>_sheet.jpg` |
 
+## Today's Work
+
+`ugc today` puts every campaign's finished edits from today in one folder, `~/Desktop/Today's Work/<Campaign>/`
+(change it with `[today] folder` in `~/.ugc-editor/settings.toml`). The files are hard links: real videos that take
+no extra space. When the day changes, yesterday's leave; the originals stay in each campaign's `finished/<date>/`.
+Renders add theirs straight away; `ugc today --install` also keeps it updated in the background (every 2 minutes and
+at login), `--uninstall` stops that.
+
 ## Editing by deleting text
 
 `ugc words` writes `edit.txt`: the transcript, one sentence per line. Delete a line or words in it, then run

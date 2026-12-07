@@ -44,7 +44,10 @@ Settings come in layers, each overriding the one before: `rules.toml` (house) ->
 5. **Retakes and trims:** after `words`, read `<project>/edit.txt` (one sentence per line). Lines starting with
    `#? ` are suspected retakes (the next line restarts them) and get cut. Check that each one really is a
    retake. To cut text, delete it or prefix the line with `#`. Never reword. Then `cut` and `render` again.
-6. The export lands in `<project>/out/` and `<Client>/finished/<today>/`.
+6. The export lands in `<project>/out/`, `<Client>/finished/<today>/` and the Desktop's **Today's Work/<Client>/**.
+   **Any final export made another way** (a custom script, a re-render, a version the user approved) goes in
+   `<Client>/finished/<today>/` (or the client's old `finished videos/<today>/`); then run `$UGC today` so it shows
+   up in Today's Work. That folder holds only today's finished edits and empties itself when the day changes.
 
 ## Rules (rules.toml; don't relax them)
 

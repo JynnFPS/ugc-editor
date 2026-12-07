@@ -37,10 +37,13 @@ Never write campaign names, client details or personal paths into the repo.
    - Speech language [English] -> `[words] language`.
    - Default music bed [none] -> `[audio] music`.
    Locked, don't offer to change: TikTok Sans Bold captions, the red zone.
-6. **Optional sign-ins** (nothing needs them): Instagram, to research more than an account's first ~12 posts;
+6. **Today's Work folder:** every finished edit from today also appears in one folder (default `~/Desktop/Today's Work`,
+   `[today] folder` in settings.toml), emptied each new day. Ask where they want it, and whether it should update by
+   itself in the background (`$UGC today --install`, a login item running every 2 minutes; ask before running it).
+7. **Optional sign-ins** (nothing needs them): Instagram, to research more than an account's first ~12 posts;
    Pinterest, to pull pins for picture-grid backgrounds. If they want one: `$UGC browser login <site>` opens a
    window where they sign in themselves. Never type or ask for their password.
-7. **Write `~/.ugc-editor/settings.toml`**: `[folders] root = "..."` plus only the settings they changed, each
+8. **Write `~/.ugc-editor/settings.toml`**: `[folders] root = "..."` plus only the settings they changed, each
    with a short comment. Same key names as `<repo>/ugc-editor/rules.toml`. Then `$UGC doctor` again.
-8. **Finish** with a short summary: their campaigns and folders, what's customised, and how to start:
+9. **Finish** with a short summary: their campaigns and folders, what's customised, and how to start:
    drop clips in `<Client>/inbox/` and type `/edit <Client>`; `/research <reel links> for <Client>` to copy a creator.

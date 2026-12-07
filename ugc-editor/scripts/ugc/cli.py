@@ -15,6 +15,7 @@
   ugc ref <url> [--client Name | --to DIR]  download a reference reel (yt-dlp) + contact sheet + transcript
   ugc research <reel links | @handle> [--client Name] [-n 8]
                               pull Instagram reels (links, or an account's recent ones) and measure their editing
+  ugc today [--install]       mirror every campaign's finished edits from today into ~/Desktop/Today's Work
   ugc doctor [--json]         check the install (ffmpeg, env, skill + slash-command links, settings, clients)
   ugc browser login <url>     open the editor's own browser so YOU can sign in (Pinterest, Instagram ...)
   ugc browser shot <url> [-o file.png]      screenshot a page with that signed-in browser
@@ -85,6 +86,8 @@ def main(argv=None):
         return organize.undo(args[0]) if "--undo" in args else organize.sort(args[0], config.load(), "--dry-run" in args)
     if cmd == "ref":
         from . import refs; return refs.main(args)
+    if cmd == "today":
+        from . import today; return today.main(args)
     if cmd == "doctor":
         from . import doctor; return doctor.main(args)
     if cmd == "research":

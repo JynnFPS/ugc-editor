@@ -85,6 +85,9 @@ def render(proj, cfg):
         fin = os.path.join(os.path.dirname(os.path.dirname(proj)), "finished", datetime.date.today().isoformat())
         os.makedirs(fin, exist_ok=True); shutil.copy2(out, os.path.join(fin, os.path.basename(out)))
         print(f"   filed in {fin}")
+        from . import today
+        today.sync(quiet=True)
+        print(f"   and in {today.folder()}")
     json.dump({"out": out}, open(os.path.join(work, "render.json"), "w"))
     print(f"render: {out} ({total:.2f}s, {len(caps)} captions{', music bed' if music else ''}, "
           f"{A['loudness']} LUFS target)")
