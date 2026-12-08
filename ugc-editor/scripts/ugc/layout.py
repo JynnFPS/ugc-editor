@@ -171,6 +171,8 @@ def layout(proj, cfg):
     work = os.path.join(proj, "work")
     W, H, FPS = cfg["video"]["width"], cfg["video"]["height"], cfg["video"]["fps"]
     S = tomllib.load(open(sp, "rb")); L = S.get("layout", {}); scenes = S["scene"]
+    if cfg.get("hook_title"):                                # a /trial or [[variant]] hook replaces the title
+        L["title"] = list(cfg["hook_title"])
     pins = os.path.expanduser(L.get("pins", "")); demos = os.path.expanduser(L.get("demos", ""))
     scale, hook_scale = L.get("scale", 0.38), L.get("hook_scale", 0.48)
     clips = json.load(open(os.path.join(work, "clips.json"))); total = clips["total"]

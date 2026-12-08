@@ -10,6 +10,10 @@
   ugc preview <project>       quick check: cut + captions only, half size, in seconds -> out/<name>_preview.mp4
   ugc render <project>        captions + audio chain (+ music) -> out/<name>.mp4
   ugc variants <project>      render each [[variant]] in project.toml (e.g. other hook titles) as out/<name>_<label>.mp4
+  ugc trial <project> "hook 1" "hook 2" ... [--music f]   trial reels: the same edit with 3-5 hook titles
+  ugc perf accounts <Client> @acct | sync [<Client>] | report [<Client>]   what performs once posted
+  ugc audio trending | add <file|reel link> | list | pick <project>   music library (trending + your own)
+  ugc selftest                make a talking test clip, edit it, check every rule (no footage needed)
   ugc broll <project>         list b-roll clips (with descriptions) next to the transcript lines, for cutaways
   ugc compare <project>       this edit vs the researched creator (length, shot pace, words/s)
   ugc verify <project>        red-zone sheet, word check, sync check, loudness, pause scan
@@ -130,6 +134,14 @@ def main(argv=None):
         from . import research; return research.main(args)
     if cmd == "browser":
         from . import web; return web.main(args)
+    if cmd == "trial":
+        from . import trial; return trial.main(args)
+    if cmd == "perf":
+        from . import perf; return perf.main(args)
+    if cmd == "audio":
+        from . import audio; return audio.main(args)
+    if cmd == "selftest":
+        from . import selftest; return selftest.main(args)
     if not args:
         raise SystemExit(f"usage: ugc {cmd} <project>")
     proj = _proj(args[0]); cfg = config.load(proj); rest = args[1:]

@@ -110,6 +110,11 @@ def render(proj, cfg, preview=False):
         today.sync(quiet=True)
         print(f"   and in {today.folder()}")
     json.dump({"out": out}, open(os.path.join(work, "render.json"), "w"))
+    try:                                                       # performance database (ugc perf)
+        from . import perf
+        perf.log_export(proj, cfg, out, total, clips, **cfg.get("_perf", {}))
+    except Exception as e:                                     # never fail a render over the log
+        print(f"   (performance log skipped: {e})")
     print(f"render: {out} ({total:.2f}s, {len(caps)} captions{', music bed' if music else ''}, "
           f"{A['loudness']} LUFS target)")
     return out

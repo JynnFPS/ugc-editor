@@ -79,6 +79,7 @@ loudness = -14.0            # LUFS
 true_peak = -1.5
 music = ""                  # path to a music bed; empty = voice only
 music_db = -0.7             # bed level before amix + volume=2 + loudnorm
+library_below = 16          # music-library songs (ugc audio pick) sit this many LU under the voice
 
 # ---------------------------------------------------------------------------------------------
 [export]
