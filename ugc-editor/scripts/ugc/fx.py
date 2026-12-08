@@ -2,7 +2,7 @@
 
   [fx]
   title = "3 apps I can't live without"   # hook title: ALL CAPS, top of the frame, from the first frame for ~3-5 s
-  title_style = "yellow"                   # yellow (fill, black stroke) | white
+  title_style = "white"                    # white | yellow (no outline either way; emoji are Apple's)
   title_until = 0                          # seconds; 0 = auto (the cut nearest 4 s, within 3-5 s)
   zoom = true                              # punch-ins on jump cuts, alternating in/out, at most one change per zoom_every s
   zoom_in = 1.22
@@ -40,7 +40,8 @@ import subprocess
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from . import config, media
+from . import config
+from . import text as T, media
 from .config import SafeZone, SafeZoneError
 
 TOOLS = os.path.join(config.EDITOR, "tools")
@@ -106,7 +107,7 @@ def wrap(text, f, maxw):
         best = None
         for cuts in itertools.combinations(range(1, len(ws)), n - 1):
             lines = [" ".join(ws[a:b]) for a, b in zip((0,) + cuts, cuts + (len(ws),))]
-            wmax = max(f.getlength(l) for l in lines)
+            wmax = max(T.length(f, l) for l in lines)
             if wmax <= maxw and (best is None or wmax < best[0]):
                 best = (wmax, lines)
         if best:
@@ -114,16 +115,19 @@ def wrap(text, f, maxw):
     return ws
 
 
+def _upper(text):
+    return "".join(s if e else s.upper() for e, s in T.runs(text))
+
+
 def title_layer(text, size, style, W, H):
     f = _font(size); pitch = round(size * 1.08)
-    lines = wrap(text.upper(), f, TITLE_W)
+    lines = wrap(_upper(text), f, TITLE_W)
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     asc = f.getbbox("A")[1]
     for i, ln in enumerate(lines):
-        x = W / 2 - f.getlength(ln) / 2; y = TITLE_TOP + i * pitch - asc + 6
-        ImageDraw.Draw(sh).text((x + 2, y + 5), ln, font=f, fill=(0, 0, 0, 140), stroke_width=7, stroke_fill=(0, 0, 0, 140))
-        ImageDraw.Draw(im).text((x, y), ln, font=f, fill=STYLES.get(style, STYLES["yellow"]), stroke_width=6,
-                                stroke_fill=(20, 20, 20, 255))
+        x = W / 2 - T.length(f, ln) / 2; y = TITLE_TOP + i * pitch - asc + 6
+        T.draw(sh, (x + 2, y + 4), ln, f, (0, 0, 0, 120), silhouette=True)
+        T.draw(im, (x, y), ln, f, STYLES.get(style, STYLES["white"]))
     im = Image.alpha_composite(sh.filter(ImageFilter.GaussianBlur(6)), im)
     ys = np.nonzero(np.asarray(im)[:, :, 3].max(1) > 0)[0]
     return im, int(ys.max()), lines
@@ -192,7 +196,7 @@ def build(proj, cfg, base, caps, composed=False):
         sizes = (88, 80, 74, 68, 62, 56)
         for mode in ("crop", "shrink"):                         # every size as a plain punch-in first, then shrink
             for size in sizes:
-                title, title_bot, lines = title_layer(F["title"], size, F.get("title_style", "yellow"), W, H)
+                title, title_bot, lines = title_layer(F["title"], size, F.get("title_style", "white"), W, H)
                 if zone.hits(np.asarray(title)[:, :, 3]):
                     continue
                 if not hook:

@@ -56,8 +56,10 @@ Settings come in layers, each overriding the one before: `rules.toml` (house) ->
 ## Rules (rules.toml; don't relax them)
 
 - **Red zone:** no caption, title, cutout, sticker, card or logo may touch it. The render fails if one does.
-- **Captions:** always TikTok Sans Bold (locked; a project can't change it), white with a black stroke and a
-  soft shadow, 2-3 words, centred at x 540, fixed at y 1340 for the whole video, one size, re-split instead
+- **Text (captions, titles, headers):** always TikTok Sans Bold (TikTok's Classic font), white, NO black outline,
+  only a faint soft shadow; emoji are always Apple's (Apple Color Emoji, via tools/emoji.swift). Font, weight and
+  outline are locked: no project, client or creator style changes them, even if a reference uses an outline.
+- **Captions:** 2-3 words, centred at x 540, fixed at y 1340 for the whole video, one size, re-split instead
   of shrunk, never across . ? ! : ; or a pause.
 - **Cuts:** remove every pause >= 0.15 s (10 ms RMS < -38 dB, median-smoothed), every aligned word gap
   >= 0.15 s, and silence inside a word the aligner stretched. Clips start 0.04 s before the first word,
@@ -125,7 +127,7 @@ captions); `ugc layout <project>` runs that step alone. The format is documented
 ## Effects, captions, music, variants, b-roll
 
 - **[fx] in project.toml / client.toml** (format at the top of `scripts/ugc/fx.py`): hook `title` (TikTok Sans Black,
-  yellow or white, ALL CAPS, top of frame for ~3-5 s, the shot punches in so the brows sit under it), `zoom` (punch-ins
+  white (or yellow), no outline, ALL CAPS, Apple emoji allowed, top of frame for ~3-5 s, the shot punches in so the brows sit under it), `zoom` (punch-ins
   on jump cuts, face-anchored, chin kept above captions), `[fx.logo]` (pops when the brand is said),
   `[[fx.card]]` (app demo / screenshot card over the speaker at a phrase), `[[fx.cutaway]]` (b-roll full screen at a
   phrase). The face is tracked with Apple Vision; the render fails on red zone, face or caption overlaps.

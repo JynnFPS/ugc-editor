@@ -22,7 +22,7 @@ Use the ugc-editor skill. Launcher: `UGC=~/.claude/skills/ugc-editor/bin/ugc`.
    `report.md` and a few `transcript.txt`.
 4. **Write `style.md`** in the research folder, short and concrete, with these parts:
    - **Hook:** the format of the first 1-3 s (spoken line pattern, on-screen title, first visual), with 2-3 real examples.
-   - **Captions and text:** font look, case, colour, outline/box, words per caption, where on screen, title or header bar.
+   - **Captions and text:** font look, case, colour, box, words per caption (we always use TikTok Sans, no outline, Apple emoji: don't copy a different font or an outline), where on screen, title or header bar.
    - **Pace:** length, a cut every N s, words per second, pauses kept or removed. Compare with our editor (0 pauses).
    - **Picture:** talking head / green screen / b-roll / screenshots / app demos, framing, zooms, transitions.
    - **Sound:** music or not, how loud, sound effects.

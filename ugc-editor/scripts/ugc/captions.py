@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from .config import SafeZone, path
+from . import text as T
 
 BUTTON_COLUMN_Y = 958
 
@@ -30,7 +31,7 @@ class Style:
             self.font.set_variation_by_axes(vals)
         except OSError:                                       # not a variable font
             pass
-        self.pad = C["stroke"] + 14
+        self.pad = C.get("stroke", 0) + 14
         self._fit = {}
 
     def text(self, words):
@@ -38,27 +39,25 @@ class Style:
         return {"lower": t.lower(), "upper": t.upper()}.get(self.C["case"], t)
 
     def width(self, words):
-        return self.font.getlength(self.text(words)) + 2 * self.C["stroke"]
+        return T.length(self.font, self.text(words), self.C["stroke"])
 
     def image(self, text, hi=()):
         """The caption; words at the indexes in `hi` are drawn in highlight_color."""
         C, f, pad = self.C, self.font, self.pad
-        l, t, r, b = f.getbbox(text, stroke_width=C["stroke"])
+        st = C.get("stroke", 0)
+        l, t, r, b = T.bbox(f, text, st)
         im = Image.new("RGBA", (r - l + 2 * pad, b - t + 2 * pad), (0, 0, 0, 0))
         xy = (pad - l, pad - t)
-        if C["shadow"]:
+        if C["shadow"]:                                       # soft drop shadow, like TikTok's Classic text
             sh = Image.new("RGBA", im.size, (0, 0, 0, 0))
-            ImageDraw.Draw(sh).text((xy[0] + 2, xy[1] + 4), text, font=f, fill=(0, 0, 0, 150),
-                                    stroke_width=C["stroke"], stroke_fill=(0, 0, 0, 150))
-            im = Image.alpha_composite(im, sh.filter(ImageFilter.GaussianBlur(5)))
-        d = ImageDraw.Draw(im)
-        d.text(xy, text, font=f, fill=tuple(C["fill"]) + (255,),
-               stroke_width=C["stroke"], stroke_fill=tuple(C["stroke_fill"]) + (255,))
+            T.draw(sh, (xy[0] + 2, xy[1] + 3), text, f, (0, 0, 0, 110), st, (0, 0, 0, 110), silhouette=True)
+            im = Image.alpha_composite(im, sh.filter(ImageFilter.GaussianBlur(4)))
+        T.draw(im, xy, text, f, tuple(C["fill"]) + (255,), st, tuple(C["stroke_fill"]) + (255,))
         ws = text.split(" ")
         for i in hi:
-            x = xy[0] + f.getlength(" ".join(ws[:i]) + (" " if i else ""))
-            d.text((x, xy[1]), ws[i], font=f, fill=tuple(C.get("highlight_color", [255, 222, 40])) + (255,),
-                   stroke_width=C["stroke"], stroke_fill=tuple(C["stroke_fill"]) + (255,))
+            x = xy[0] + T.length(f, " ".join(ws[:i]) + (" " if i else ""))
+            T.draw(im, (x, xy[1]), ws[i], f, tuple(C.get("highlight_color", [255, 222, 40])) + (255,), st,
+                   tuple(C["stroke_fill"]) + (255,))
         return im
 
     def place(self, im):

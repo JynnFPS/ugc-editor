@@ -40,7 +40,7 @@ def root():
     return os.path.abspath(os.path.expanduser(_user().get("folders", {}).get("root", DEFAULT_ROOT)))
 
 
-LOCKED = [("captions", "font"), ("captions", "weight")]     # house rules a project can never override
+LOCKED = [("captions", "font"), ("captions", "weight"), ("captions", "stroke")]     # house rules a project can never override
 
 
 def load(project_dir=None):

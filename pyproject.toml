@@ -9,6 +9,7 @@ dependencies = [
   "playwright",
   "numpy",
   "pillow",
+  "regex",
 ]
 
 [project.scripts]

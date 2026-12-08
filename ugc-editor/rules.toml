@@ -28,14 +28,15 @@ min_words = 2               # 2-3 words on screen at a time
 max_words = 3
 center_x = 540              # always centred left-right
 center_y = 1340             # ~70% down; never moves, hook included
-# Font: ALWAYS TikTok Sans (the font of TikTok's "Classic" text style). Locked: project.toml can't change it.
+# Text: ALWAYS TikTok Sans (TikTok's "Classic" text style), white, NO outline, emoji always Apple Color Emoji.
+# Font, weight and stroke are locked: no project, client or creator style can change them.
 font = "assets/fonts/TikTokSans-Variable.ttf"
 weight = 700                # Bold
 size = 64                   # one size for every caption: never shrink or grow, re-split instead
 fill = [255, 255, 255]
-stroke = 5                  # black stroke width (0 = none)
+stroke = 0                  # no black outline (locked)
 stroke_fill = [0, 0, 0]
-shadow = true               # soft drop shadow
+shadow = true               # faint soft shadow, like TikTok's Classic text, so white reads on bright shots
 max_width_low = 690         # widest caption allowed below y 958 (right button column)
 max_width_high = 940        # widest caption allowed above y 958
 break_on_punctuation = true # a caption never runs across . , ? ! : ;

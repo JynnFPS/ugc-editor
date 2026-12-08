@@ -202,8 +202,8 @@ def layout(proj, cfg):
     src_h = L.get("crop_bottom", H) - crop_top                # crop_bottom: last source row the cutout may use
 
     # ---- text
-    TS = dict(cfg["captions"]); TS.update(size=L.get("title_size", 60), stroke=4)
-    HS = dict(cfg["captions"]); HS.update(size=L.get("header_size", 64), stroke=4)
+    TS = dict(cfg["captions"]); TS.update(size=L.get("title_size", 60))
+    HS = dict(cfg["captions"]); HS.update(size=L.get("header_size", 64))
     tst, hst = Style(TS), Style(HS)
     title = [tst.image(t) for t in L.get("title", [])]
     title_y = L.get("title_y", 222); header_y = L.get("header_y", 330)

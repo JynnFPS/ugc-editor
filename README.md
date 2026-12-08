@@ -130,8 +130,9 @@ restarts the same way); it is cut unless you remove the `#? `. Don't reword anyt
 
 - **Red zone:** the TikTok/Reels UI areas (rectangles + `ugc-editor/assets/safe_zone_mask.png`). Any caption or overlay
   touching it fails the render.
-- **Captions:** always TikTok Sans Bold (TikTok's "Classic" font; locked, a project can't change it), black stroke,
-  soft shadow, 2-3 words, centred at x 540, fixed at y 1340, one size, re-split rather than shrunk, at most 690 px wide below y 958, never across punctuation or a pause.
+- **Text:** always TikTok Sans Bold (TikTok's "Classic" font), white with no black outline (just a faint shadow),
+  and emoji are always Apple's. Locked: a project can't change it.
+- **Captions:** 2-3 words, centred at x 540, fixed at y 1340, one size, re-split rather than shrunk, at most 690 px wide below y 958, never across punctuation or a pause.
 - **Cuts:** every pause >= 0.15 s (10 ms RMS < -38 dB, median-smoothed) and every word gap >= 0.15 s is removed (silence inside a stretched word too),
   mid-sentence too; clips start 0.04 s before the first word (never back through the -41 dB room floor) and end
   0.02 s after the last; drawn-out last words are sped up (<= 1.4x); every piece is frame-exact.

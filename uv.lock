@@ -1751,6 +1751,7 @@ dependencies = [
     { name = "numpy" },
     { name = "pillow" },
     { name = "playwright" },
+    { name = "regex" },
     { name = "whisperx" },
     { name = "yt-dlp" },
 ]
@@ -1760,6 +1761,7 @@ requires-dist = [
     { name = "numpy" },
     { name = "pillow" },
     { name = "playwright" },
+    { name = "regex" },
     { name = "whisperx", specifier = ">=3.4" },
     { name = "yt-dlp" },
 ]
