@@ -64,7 +64,7 @@ Code just say "edit these", "sort my clips", "download this reel".
 | `/edit <Client>` | sorts the inbox and edits every new raw clip, using the client's `style.md` |
 | `/sort <Client>` | names and files the inbox only |
 | `/trial <Client> [edit]` | trial reels: writes 3-5 hooks in different angles and exports the edit once per hook |
-| `/analyze [payment sheet]` | the Analyze page: your Instagram and TikTok stats, views per post, what's working, trial winners, and base pay vs bonuses from a payment sheet (CSV or Excel) |
+| `/analyze [days] [payment sheet]` | simple analytics right in the chat: Instagram and TikTok views, typical views per post, engagement, top 5 posts, and base pay vs bonuses if you add a payment sheet (CSV or Excel). `ugc analyze` opens a fuller page if you ever want one |
 | `/performance [<Client>]` | matches your posted Instagram and TikTok videos to the edits and says what wins: trial hooks, hook type, length, pace, music |
 | `/audio [refresh \| add <file or link> \| pick <Client>]` | music library: 200 trending sounds plus your own audio; picks the track whose beats land on the edit's cuts |
 | `/today` | puts today's finished edits from every campaign in the Desktop's Today's Work folder |

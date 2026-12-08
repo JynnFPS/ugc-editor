@@ -1,24 +1,24 @@
 ---
-description: Open the Analyze page - your Instagram and TikTok stats, what's working, and base pay vs bonuses from a payment sheet
-argument-hint: [payment sheet path] [summary]
+description: Simple analytics in chat - your Instagram and TikTok views, typical views per post, engagement, top posts (and earnings if you add a payment sheet)
+argument-hint: [days, default 30] [payment sheet path]
 ---
 
-Analyze for the ugc-editor: $ARGUMENTS. Launcher: `UGC=~/.claude/skills/ugc-editor/bin/ugc`.
+Analytics for the ugc-editor: $ARGUMENTS. Launcher: `UGC=~/.claude/skills/ugc-editor/bin/ugc`.
+Keep it simple and inside this chat: never open a browser page or a localhost link (only if they ask for "the full page":
+then `$UGC analyze` in the background).
 
-1. **Accounts:** `$UGC perf accounts me` (their own accounts) and, per campaign, `$UGC perf accounts <Client>`.
-   If none are set, ask for their Instagram and TikTok @handles (their own, and any campaign-specific accounts)
-   and save: `$UGC perf accounts me instagram @x`, `$UGC perf accounts me tiktok @y`
-   (or `<Client>` instead of `me`). Only Instagram and TikTok.
-2. **Automatic or manual (ask once, if `$UGC perf auto status` says off and they haven't chosen before):**
-   automatic = numbers refresh every day by themselves (`$UGC perf auto daily 10:00`, a small macOS background job;
-   off any time with `$UGC perf auto off` or the checkbox on the page); manual = nothing runs in the background,
-   they press Sync now on the page or type /analyze or /performance. Do what they pick; never turn it on unasked.
-3. **Payment sheet:** if they gave a path (CSV or .xlsx), copy it into `~/.ugc-editor/payments/`. They can also
-   drop sheets on the page later.
-4. Run `$UGC perf sync` (skip if it ran in the last hour), then `$UGC analyze` **in the background**; it opens the
-   page in their browser (http://127.0.0.1:8766). Tell them what's on it: stats per platform, views per post,
-   what's working (platform, hook type, length, pace, day and hour posted, campaign, music), trial winners,
-   top and lowest posts, earnings (base vs bonus by month and campaign, per video, per 1,000 views).
-5. **Summary** (or if they asked for one): `$UGC analyze --json` and give 3-5 plain findings with numbers, e.g.
-   "TikTok gets 4x the median views of Instagram", "bonuses are 37% of earnings, mostly from Brightside",
-   "videos under 20 s do best". With few posts, say it's early. If a sheet shows an error or odd columns, say which.
+1. **Accounts:** `$UGC perf accounts me`. If none, ask for their Instagram and TikTok @handles (links are fine) and save:
+   `$UGC perf accounts me instagram @x`, `$UGC perf accounts me tiktok @y`. Only Instagram and TikTok.
+   Ask once, if `$UGC perf auto status` is off and they haven't chosen: sync automatically every day, or only when
+   they ask? Automatic = `$UGC perf auto daily 10:00`. Never turn it on unasked.
+2. **Payment sheet** (if they gave a CSV/.xlsx path): copy it into `~/.ugc-editor/payments/`.
+3. `$UGC perf sync` (skip if `last_sync` below is under an hour old), then `$UGC analyze --summary [--days N]`.
+4. **Show one small card** with the inline visual tool if this session has one (e.g. show_widget; load its guide
+   first, silently): 4 number tiles (Instagram views + posts, TikTok views + posts, typical views per post
+   Instagram vs TikTok, engagement Instagram vs TikTok; add earned / bonus share tiles only if `earnings` is set) and one
+   horizontal bar chart of the top 5 posts (clickable to the post, Instagram blue #257de0, TikTok orange #f47230,
+   one-line legend only if both appear). Nothing else in the card. No tool for visuals: a 5-line markdown table instead.
+5. **Text: at most 3 short bullets**, each one plain finding with a number ("Instagram gets about 4x the views per
+   post", "your best posts open by naming the audience"). No headings, no wall of text. If Instagram shows exactly
+   12 reels, add one line: signed out it only sees the newest 12 (`$UGC browser login https://www.instagram.com`
+   once, they sign in themselves, to see more).

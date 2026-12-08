@@ -1,4 +1,5 @@
-"""ugc analyze [--port 8766] [--no-open] [--json]: the Analyze page, in your browser.
+"""ugc analyze --summary [--days 30]: small JSON for the in-chat analytics card (what /analyze shows).
+ugc analyze [--port 8766] [--no-open] [--json]: the full Analyze page in a browser (only when asked for).
 
 Everything the performance database knows, on one page: your Instagram and TikTok posts (views, likes,
 comments, shares, saves), what works (platform, hook type, length, pace, day and hour posted, campaign,
@@ -285,7 +286,37 @@ def serve(port, open_browser=True):
         pass
 
 
+def summary(days=30):
+    """Small numbers for the in-chat card: per platform, top 5 posts, earnings totals."""
+    import statistics as st
+    ps = posts()
+    if days:
+        since = (dt.date.today() - dt.timedelta(days=days)).isoformat()
+        recent = [p for p in ps if (p.get("date") or "") >= since]
+        ps = recent if len(recent) >= 3 else ps                  # too few recent posts: use all
+    med = lambda xs: (st.median(x for x in xs if x is not None) if any(x is not None for x in xs) else None)
+    plat = {}
+    for pl in ("instagram", "tiktok"):
+        q = [p for p in ps if p["platform"] == pl]
+        if q:
+            plat[pl] = {"posts": len(q), "views": sum(p["views"] or 0 for p in q),
+                        "median_views": round(med([p["views"] for p in q]) or 0),
+                        "engagement": round(med([p["eng_rate"] for p in q]) or 0, 4)}
+    top = sorted(ps, key=lambda p: -(p["views"] or 0))[:5]
+    e = earnings(payments(), posts())
+    last = os.path.join(config.USER_DIR, "perf-last-sync")
+    dates = sorted(p["date"] for p in ps if p.get("date"))
+    return {"from": dates[0] if dates else None, "to": dates[-1] if dates else None, "platforms": plat,
+            "top": [{"views": p["views"], "platform": p["platform"], "date": p.get("date"),
+                     "title": (p["hook"] or (p["caption"] or "").split("#")[0]).strip()[:60], "url": p["url"]} for p in top],
+            "earnings": {k: e[k] for k in ("total", "base", "bonus", "bonus_share")} if e["total"] else None,
+            "last_sync": open(last).read().strip() if os.path.exists(last) else None}
+
+
 def main(args):
+    if "--summary" in args:
+        days = int(args[args.index("--days") + 1]) if "--days" in args else 30
+        print(json.dumps(summary(days), indent=1)); return
     if "--json" in args:
         d = data(); e = d["earnings"]
         d["earnings"] = {k: v for k, v in e.items() if k != "rows"}
