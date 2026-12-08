@@ -64,7 +64,8 @@ Code just say "edit these", "sort my clips", "download this reel".
 | `/edit <Client>` | sorts the inbox and edits every new raw clip, using the client's `style.md` |
 | `/sort <Client>` | names and files the inbox only |
 | `/trial <Client> [edit]` | trial reels: writes 3-5 hooks in different angles and exports the edit once per hook |
-| `/performance [<Client>]` | matches your posted Instagram reels to the edits and shows what wins: trial hooks, hook type, length, pace, music |
+| `/analyze [payment sheet]` | the Analyze page: your Instagram and TikTok stats, views per post, what's working, trial winners, and base pay vs bonuses from a payment sheet (CSV or Excel) |
+| `/performance [<Client>]` | matches your posted Instagram and TikTok videos to the edits and says what wins: trial hooks, hook type, length, pace, music |
 | `/audio [refresh \| add <file or link> \| pick <Client>]` | music library: 200 trending sounds plus your own audio; picks the track whose beats land on the edit's cuts |
 | `/today` | puts today's finished edits from every campaign in the Desktop's Today's Work folder |
 | `/review` | a page with today's edits from every campaign: play, approve, leave notes; then the notes get acted on |
@@ -73,6 +74,9 @@ Code just say "edit these", "sort my clips", "download this reel".
 | `/brief <Client>` | turns a client brief (PDF, doc, message) into that campaign's rules and settings |
 | `/cleanup` | shows what fills the disk and frees space by deleting only files the editor can rebuild |
 | `/setup` | checks the install and personalises it: campaigns, client rules, your editing preferences |
+
+Analytics sync either runs by itself every day (`ugc perf auto daily`, your choice in /setup or /analyze) or only
+when you ask (/analyze, /performance). Your stats, payment sheets and music library stay in `~/.ugc-editor/`.
 
 Check an install any time with `ugc selftest`: it makes a talking test clip (macOS voice), edits it and checks
 every rule (pauses, retakes, lip sync, loudness, words, captions, red zone, font, emoji) in about 30 seconds.

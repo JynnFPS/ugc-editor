@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Analyze</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+.viz-root{
+  color-scheme:dark;
+  --surface-0:#111111; --surface-1:#191919; --surface-2:#222222; --border:#2c2c2c;
+  --text-primary:#efefef; --text-secondary:#9c9c9c; --text-tertiary:#6e6e6e;
+  --grid:#2a2a2a; --axis:#3a3a3a;
+  --series-1:#338ced;  /* Instagram / base pay */
+  --series-2:#e76624;  /* TikTok / bonus */
+  --good:#0aac23;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface-0);color:var(--text-primary);font:14px/1.45 -apple-system,system-ui,sans-serif}
+header{padding:18px 28px;border-bottom:1px solid var(--border);display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+h1{font-size:20px;margin:0} h2{font-size:16px;margin:0 0 4px} h3{font-size:13px;margin:0 0 8px;color:var(--text-secondary);font-weight:600}
+.sub{color:var(--text-secondary);font-size:13px}
+main{padding:20px 28px 60px;display:grid;gap:22px;max-width:1280px}
+section{background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:18px 20px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile{background:var(--surface-2);border-radius:12px;padding:12px 14px}
+.tile .v{font-size:26px;font-weight:700;letter-spacing:-.5px} .tile .l{color:var(--text-secondary);font-size:12px}
+button,select{background:var(--surface-2);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+button.primary{background:var(--series-1);border-color:var(--series-1);color:#fff;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--text-secondary)}
+.key{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.key.rect{border-radius:2px}
+svg text{fill:var(--text-secondary);font-size:11px}
+.grid line{stroke:var(--grid)} .axis{stroke:var(--axis)}
+.bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.bar-row{display:grid;grid-template-columns:110px 1fr 92px;gap:8px;align-items:center;font-size:12px;margin:3px 0}
+.bar-row .lab{color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-row .track{height:12px;position:relative}
+.bar-row .fill{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0;background:var(--series-1)}
+.bar-row .num{text-align:right;font-variant-numeric:tabular-nums}
+.bar-row .num small{color:var(--text-tertiary)}
+.bar-row:hover .fill{filter:brightness(1.25)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;color:var(--text-secondary);font-weight:600;border-bottom:1px solid var(--border);padding:6px 8px;white-space:nowrap}
+td{padding:6px 8px;border-bottom:1px solid var(--grid);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td a{color:var(--series-1);text-decoration:none}
+.cap{max-width:340px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tip{position:fixed;pointer-events:none;background:#000;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;max-width:300px;display:none;z-index:9}
+.tip b{font-size:14px;display:block}
+.tip .s{color:var(--text-secondary)}
+.drop{border:1.5px dashed var(--axis);border-radius:12px;padding:18px;text-align:center;color:var(--text-secondary)}
+.drop.on{border-color:var(--series-1);color:var(--text-primary)}
+.empty{color:var(--text-secondary);padding:10px 0}
+.pill{font-size:11px;border:1px solid var(--border);border-radius:99px;padding:1px 7px;color:var(--text-secondary)}
+details summary{cursor:pointer;color:var(--text-secondary);font-size:12.5px;margin-top:10px}
+pre{white-space:pre-wrap;font-size:12px;color:var(--text-secondary);margin:8px 0 0}
+</style></head>
+<body class="viz-root">
+<header>
+  <h1>Analyze</h1>
+  <span class="sub" id="syncinfo"></span>
+  <span style="flex:1"></span>
+  <label class="sub"><input type="checkbox" id="auto"> Sync automatically every day</label>
+  <button class="primary" id="syncbtn">Sync now</button>
+</header>
+<main>
+  <section>
+    <div class="row" style="margin-bottom:14px">
+      <h2 style="margin-right:auto">Your posts</h2>
+      <select id="f-platform"><option value="">All platforms</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option></select>
+      <select id="f-campaign"><option value="">All campaigns</option></select>
+      <select id="f-range"><option value="0">All time</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
+    </div>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <section>
+    <div class="row" style="margin-bottom:8px">
+      <h2 style="margin-right:auto">Views per post</h2>
+      <div class="legend"><span><i class="key" style="background:var(--series-1)"></i>Instagram</span><span><i class="key" style="background:var(--series-2)"></i>TikTok</span></div>
+    </div>
+    <div class="sub" style="margin-bottom:6px">Each dot is a post (log scale). Click a dot to open it.</div>
+    <div id="scatter"></div>
+    <details><summary>Table view</summary><div id="alltable"></div></details>
+  </section>
+
+  <section>
+    <h2>What's working</h2>
+    <div class="sub" style="margin-bottom:12px">Median views per post in each group (number of posts in grey). Hook, pace and music are known for posts matched to an edit.</div>
+    <div class="bars" id="bars"></div>
+  </section>
+
+  <section id="trials-sec">
+    <h2>Trial reels</h2>
+    <div class="sub" style="margin-bottom:10px">The same edit with different hooks: the winner of each test.</div>
+    <div id="trials"></div>
+  </section>
+
+  <section>
+    <h2>Top posts</h2>
+    <div id="top"></div>
+    <h3 style="margin-top:16px">Lowest</h3>
+    <div id="bottom"></div>
+  </section>
+
+  <section>
+    <div class="row" style="margin-bottom:12px"><h2 style="margin-right:auto">Earnings: base pay and bonuses</h2>
+      <div class="legend"><span><i class="key rect" style="background:var(--series-1)"></i>Base</span><span><i class="key rect" style="background:var(--series-2)"></i>Bonus</span></div></div>
+    <div class="drop" id="drop">Drop a payment sheet here (CSV or Excel), or <label style="color:var(--series-1);cursor:pointer"><input type="file" id="file" accept=".csv,.xlsx,.xlsm" hidden>choose a file</label>.
+      <div class="sub" style="margin-top:4px">Columns are found by name: date, campaign/brand, video/link, base/flat fee, bonus, amount/total, views. Kept on this computer only.</div></div>
+    <div id="sheets" style="margin-top:10px"></div>
+    <div class="tiles" id="paytiles" style="margin-top:14px"></div>
+    <div id="months" style="margin-top:16px"></div>
+    <h3 style="margin-top:16px">By campaign</h3><div id="camps"></div>
+    <details><summary>Every payment</summary><div id="payrows"></div></details>
+  </section>
+</main>
+<div class="tip" id="tip"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const COLOR = {instagram:'var(--series-1)', tiktok:'var(--series-2)'};
+const NAME = {instagram:'Instagram', tiktok:'TikTok'};
+let D = null;
+
+const fmt = n => n == null ? '–' : n >= 1e6 ? (n/1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? (n/1e3).toFixed(n >= 1e4 ? 0 : 1) + 'K' : String(Math.round(n));
+const money = n => n == null ? '–' : '$' + n.toLocaleString(undefined, {minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2});
+const pct = n => n == null ? '–' : (n*100).toFixed(n < .1 ? 1 : 0) + '%';
+const niceStep = x => { const p = 10 ** Math.floor(Math.log10(x)), f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; };
+const median = a => { a = a.filter(x => x != null).sort((x,y) => x-y); return a.length ? a[Math.floor(a.length/2)] : null; };
+function el(tag, attrs={}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'style') e.style.cssText = v; else e.setAttribute(k, v); }
+  for (const k of kids) e.append(k instanceof Node ? k : document.createTextNode(k ?? ''));
+  return e;
+}
+const tip = $('#tip');
+function showTip(ev, value, ...lines) {
+  tip.replaceChildren(el('b', {}, value), ...lines.map(l => el('div', {class:'s'}, l)));
+  tip.style.display = 'block';
+  const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8), y = Math.min(ev.clientY + 14, innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+const hideTip = () => tip.style.display = 'none';
+
+function filtered() {
+  const pl = $('#f-platform').value, cp = $('#f-campaign').value, days = +$('#f-range').value;
+  const since = days ? new Date(Date.now() - days*864e5).toISOString().slice(0,10) : '';
+  return D.posts.filter(p => (!pl || p.platform === pl) && (!cp || p.campaign === cp) && (!since || (p.date || '') >= since));
+}
+
+function tiles(ps) {
+  const views = ps.reduce((s,p) => s + (p.views || 0), 0);
+  const t = [
+    [ps.length, 'posts'], [fmt(views), 'views'], [fmt(median(ps.map(p => p.views))), 'median views per post'],
+    [pct(median(ps.map(p => p.eng_rate))), 'median engagement (likes, comments, shares, saves / views)'],
+  ];
+  for (const pl of ['instagram','tiktok']) {
+    const q = ps.filter(p => p.platform === pl);
+    if (q.length) t.push([fmt(median(q.map(p => p.views))), `median views on ${NAME[pl]} (${q.length} posts)`]);
+  }
+  if (D.earnings.total) t.push([money(D.earnings.total), 'earned (all payment sheets)']);
+  $('#tiles').replaceChildren(...t.map(([v,l]) => el('div', {class:'tile'}, el('div', {class:'v'}, String(v)), el('div', {class:'l'}, l))));
+}
+
+function scatter(ps) {
+  const box = $('#scatter'); box.replaceChildren();
+  const pts = ps.filter(p => p.posted && p.views);
+  if (!pts.length) { box.append(el('div', {class:'empty'}, 'No posts yet. Add your accounts and press Sync now.')); return; }
+  const W = box.clientWidth || 1000, H = 300, m = {l:48, r:14, t:10, b:26};
+  const t0 = Math.min(...pts.map(p => p.posted)), t1 = Math.max(...pts.map(p => p.posted)) || t0 + 1;
+  const lo = Math.floor(Math.log10(Math.max(1, Math.min(...pts.map(p => p.views))))), hi = Math.ceil(Math.log10(Math.max(...pts.map(p => p.views))) || 1);
+  const X = t => m.l + (W - m.l - m.r) * (t1 === t0 ? .5 : (t - t0) / (t1 - t0));
+  const Y = v => H - m.b - (H - m.t - m.b) * (Math.log10(Math.max(v,1)) - lo) / Math.max(1, hi - lo);
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('width', W); svg.setAttribute('height', H);
+  const add = (tag, a, parent=svg) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); parent.append(e); return e; };
+  const g = add('g', {class:'grid'});
+  for (let e = lo; e <= hi; e++) { add('line', {x1:m.l, x2:W-m.r, y1:Y(10**e), y2:Y(10**e)}, g); add('text', {x:m.l-6, y:Y(10**e)+4, 'text-anchor':'end'}).textContent = fmt(10**e); }
+  add('line', {x1:m.l, x2:W-m.r, y1:H-m.b, y2:H-m.b, class:'axis'});
+  const days = (t1 - t0) / 86400, step = Math.max(1, Math.ceil(days / 8));
+  for (let d = 0; d <= days; d += step) { const t = t0 + d*86400; add('text', {x:X(t), y:H-8, 'text-anchor':'middle'}).textContent = new Date(t*1000).toLocaleDateString(undefined, {month:'short', day:'numeric'}); }
+  for (const p of pts) {
+    const cx = X(p.posted), cy = Y(p.views);
+    add('circle', {cx, cy, r:5, fill:COLOR[p.platform], stroke:'#191919', 'stroke-width':2});
+    const hit = add('circle', {cx, cy, r:12, fill:'transparent', tabindex:0, style:'cursor:pointer'});
+    const show = ev => showTip(ev, fmt(p.views) + ' views', `${NAME[p.platform]} · ${p.date} · ${p.account || ''}`,
+      p.hook ? 'Hook: ' + p.hook : (p.caption || '').slice(0, 90), p.eng_rate != null ? 'Engagement ' + pct(p.eng_rate) : '');
+    hit.addEventListener('pointermove', show); hit.addEventListener('pointerleave', hideTip);
+    hit.addEventListener('focus', ev => { const r = hit.getBoundingClientRect(); show({clientX:r.x, clientY:r.y}); }); hit.addEventListener('blur', hideTip);
+    hit.addEventListener('click', () => window.open(p.url, '_blank'));
+  }
+  box.append(svg);
+}
+
+function postTable(ps, n) {
+  if (!ps.length) return el('div', {class:'empty'}, 'Nothing yet.');
+  const t = el('table', {}, el('tr', {}, ...['Views','Platform','Posted','Campaign','Hook / caption','Engagement','Length'].map((h,i) => el('th', {class: [0,5,6].includes(i) ? 'n' : ''}, h))));
+  for (const p of ps.slice(0, n)) {
+    const a = el('a', {href:p.url, target:'_blank'}, fmt(p.views));
+    t.append(el('tr', {}, el('td', {class:'n'}, a), el('td', {}, NAME[p.platform]), el('td', {}, p.date || ''),
+      el('td', {}, p.campaign || ''), el('td', {class:'cap', title:p.hook || p.caption || ''}, p.hook || p.caption || ''),
+      el('td', {class:'n'}, pct(p.eng_rate)), el('td', {class:'n'}, p.length ? Math.round(p.length) + 's' : '')));
+  }
+  return t;
+}
+
+const GROUPS = [
+  ['Platform', p => NAME[p.platform]],
+  ['Hook type', p => p.hook_type],
+  ['Length', p => p.length == null ? null : p.length < 20 ? 'under 20 s' : p.length < 30 ? '20-30 s' : p.length < 45 ? '30-45 s' : '45 s +'],
+  ['Pace', p => p.wps == null ? null : p.wps < 2.8 ? 'under 2.8 words/s' : p.wps < 3.4 ? '2.8-3.4 words/s' : '3.4+ words/s'],
+  ['Day posted', p => p.dow],
+  ['Hour posted', p => p.hour == null ? null : (p.hour < 6 ? 'night (0-6)' : p.hour < 12 ? 'morning (6-12)' : p.hour < 18 ? 'afternoon (12-18)' : 'evening (18-24)')],
+  ['Campaign', p => p.campaign],
+  ['Music', p => p.edit ? (p.music ? p.music.replace(/\.(m4a|wav|mp3)$/,'') : 'no music') : null],
+];
+function bars(ps) {
+  const out = [];
+  for (const [name, f] of GROUPS) {
+    const b = {};
+    for (const p of ps) { const k = f(p); if (k != null && p.views != null) (b[k] = b[k] || []).push(p.views); }
+    const rows = Object.entries(b).map(([k, v]) => [k, median(v), v.length]).sort((a,b) => b[1]-a[1]).slice(0, 8);
+    if (rows.length < 2) continue;
+    const max = Math.max(...rows.map(r => r[1]));
+    const g = el('div', {}, el('h3', {}, name));
+    for (const [k, med, n] of rows) {
+      const fill = el('div', {class:'fill', style:`width:${Math.max(2, 100*med/max)}%`});
+      const r = el('div', {class:'bar-row', tabindex:0}, el('div', {class:'lab', title:k}, k), el('div', {class:'track'}, fill),
+        el('div', {class:'num'}, fmt(med) + ' ', el('small', {}, `(${n})`)));
+      r.addEventListener('pointermove', ev => showTip(ev, fmt(med) + ' median views', `${name}: ${k}`, `${n} post${n > 1 ? 's' : ''}`));
+      r.addEventListener('pointerleave', hideTip);
+      g.append(r);
+    }
+    out.push(g);
+  }
+  $('#bars').replaceChildren(...(out.length ? out : [el('div', {class:'empty'}, 'Needs a few more posts to compare groups.')]));
+}
+
+function trials(ps) {
+  const g = {};
+  for (const p of ps) if (p.group) (g[p.group + ' · ' + NAME[p.platform]] = g[p.group + ' · ' + NAME[p.platform]] || []).push(p);
+  const keys = Object.keys(g);
+  $('#trials-sec').style.display = keys.length ? '' : 'none';
+  $('#trials').replaceChildren(...keys.map(k => {
+    const vs = g[k].sort((a,b) => (b.views||0) - (a.views||0));
+    const t = el('table', {}, el('tr', {}, el('th', {}, k), el('th', {class:'n'}, 'Views')));
+    vs.forEach((v, i) => t.append(el('tr', {}, el('td', {}, i === 0 ? el('span', {class:'pill', style:'color:var(--good);border-color:var(--good)'}, '✓ winner') : '', ' ', v.hook || ''),
+      el('td', {class:'n'}, el('a', {href:v.url, target:'_blank'}, fmt(v.views))))));
+    return el('div', {style:'margin-bottom:12px'}, t);
+  }));
+}
+
+function earnings() {
+  const E = D.earnings;
+  $('#sheets').replaceChildren(...E.sheets.map(s => {
+    const rm = el('button', {style:'padding:2px 8px;font-size:12px'}, 'Remove');
+    rm.onclick = async () => { await fetch('/remove-sheet', {method:'POST', body:JSON.stringify({file:s.file})}); load(); };
+    const cols = Object.entries(s.mapping).map(([k,v]) => `${k} ← "${v}"`).join(', ');
+    return el('div', {class:'sub', style:'margin:4px 0'}, el('b', {style:'color:var(--text-primary)'}, s.file), ` · ${s.rows} payments · `,
+      s.error ? el('span', {style:'color:var(--series-2)'}, s.error) : 'columns: ' + cols, ' ', rm);
+  }));
+  if (!E.total) { $('#paytiles').replaceChildren(); $('#months').replaceChildren(); $('#camps').replaceChildren(el('div', {class:'empty'}, 'Upload a payment sheet to see base pay vs bonuses.')); $('#payrows').replaceChildren(); return; }
+  $('#paytiles').replaceChildren(...[[money(E.total),'earned'],[money(E.base),'base pay'],[money(E.bonus),'bonuses'],[pct(E.bonus_share),'of earnings from bonuses']]
+    .map(([v,l]) => el('div', {class:'tile'}, el('div', {class:'v'}, v), el('div', {class:'l'}, l))));
+  // monthly stacked bars: base (series-1) under bonus (series-2), 2px surface gap
+  const box = $('#months'), ms = E.months; box.replaceChildren();
+  const W = box.clientWidth || 1000, H = 220, m = {l:56, r:10, t:10, b:24};
+  const raw = Math.max(...ms.map(x => x.base + x.bonus)) || 1, step = niceStep(raw / 4), max = Math.ceil(raw / step) * step, bw = Math.min(56, (W - m.l - m.r) / ms.length * .6);
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', W); svg.setAttribute('height', H);
+  const add = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); svg.append(e); return e; };
+  const Y = v => H - m.b - (H - m.t - m.b) * v / max;
+  for (let v = 0; v <= max + 1e-9; v += step) { add('line', {x1:m.l, x2:W-m.r, y1:Y(v), y2:Y(v), stroke:'var(--grid)'}); add('text', {x:m.l-6, y:Y(v)+4, 'text-anchor':'end'}).textContent = money(Math.round(v)); }
+  ms.forEach((x, i) => {
+    const cx = m.l + (W - m.l - m.r) * (i + .5) / ms.length, x0 = cx - bw/2;
+    const yb = Y(x.base), yt = Y(x.base + x.bonus);
+    add('rect', {x:x0, y:yb, width:bw, height:Math.max(0, H - m.b - yb), fill:'var(--series-1)', rx:x.bonus ? 0 : 4});
+    if (x.bonus) add('rect', {x:x0, y:yt, width:bw, height:Math.max(0, yb - yt - 2), fill:'var(--series-2)', rx:4});
+    add('text', {x:cx, y:H-7, 'text-anchor':'middle'}).textContent = x.month;
+    const hit = add('rect', {x:x0-6, y:m.t, width:bw+12, height:H-m.t-m.b, fill:'transparent', tabindex:0});
+    hit.addEventListener('pointermove', ev => showTip(ev, money(x.base + x.bonus), x.month, 'Base ' + money(x.base), 'Bonus ' + money(x.bonus)));
+    hit.addEventListener('pointerleave', hideTip);
+  });
+  box.append(svg);
+  const t = el('table', {}, el('tr', {}, ...['Campaign','Total','Base','Bonus','Bonus share','Videos','Per video'].map((h,i) => el('th', {class:i ? 'n' : ''}, h))));
+  for (const c of E.campaigns) t.append(el('tr', {}, el('td', {}, c.campaign), ...[money(c.total), money(c.base), money(c.bonus), pct(c.bonus_share), String(c.videos), money(c.per_video)].map(v => el('td', {class:'n'}, v))));
+  $('#camps').replaceChildren(t);
+  const r = el('table', {}, el('tr', {}, ...['Date','Campaign','Video','Base','Bonus','Views','Per 1K views'].map((h,i) => el('th', {class:i > 2 ? 'n' : ''}, h))));
+  for (const x of E.rows.slice(0, 300)) {
+    const vid = x.post_url ? el('a', {href:x.post_url, target:'_blank'}, x.video) : (x.video || '');
+    r.append(el('tr', {}, el('td', {}, x.date || ''), el('td', {}, x.campaign || ''), el('td', {class:'cap'}, vid),
+      el('td', {class:'n'}, money(x.base)), el('td', {class:'n'}, money(x.bonus)), el('td', {class:'n'}, fmt(x.post_views || x.views)), el('td', {class:'n'}, x.per_1k == null ? '–' : money(x.per_1k))));
+  }
+  $('#payrows').replaceChildren(r);
+}
+
+function render() {
+  const ps = filtered();
+  tiles(ps); scatter(ps); bars(ps); trials(ps);
+  const byViews = [...ps].filter(p => p.views != null).sort((a,b) => b.views - a.views);
+  $('#top').replaceChildren(postTable(byViews, 10));
+  $('#bottom').replaceChildren(postTable(byViews.length > 5 ? byViews.slice(-5).reverse() : [], 5));
+  $('#alltable').replaceChildren(postTable(byViews, 1000));
+  earnings();
+}
+
+async function load() {
+  D = await (await fetch('/data')).json();
+  const camps = [...new Set(D.posts.map(p => p.campaign).filter(Boolean))].sort(), sel = $('#f-campaign'), cur = sel.value;
+  sel.replaceChildren(el('option', {value:''}, 'All campaigns'), ...camps.map(c => el('option', {value:c}, c))); sel.value = cur;
+  const n = Object.values(D.accounts).flat().length;
+  $('#syncinfo').textContent = (n ? `${n} account${n > 1 ? 's' : ''}` : 'No accounts yet (/analyze in Claude Code adds them)') +
+    ` · last sync ${D.last_sync ? D.last_sync.replace('T', ' ') : 'never'}` + (D.syncing ? ' · syncing…' : '');
+  $('#auto').checked = D.auto; $('#syncbtn').disabled = D.syncing;
+  render();
+  if (D.syncing) setTimeout(load, 3000);
+}
+$('#syncbtn').onclick = async () => { await fetch('/sync', {method:'POST'}); $('#syncbtn').disabled = true; setTimeout(load, 800); };
+$('#auto').onchange = async e => { const r = await fetch('/auto', {method:'POST', body:JSON.stringify({on:e.target.checked})}); if (!r.ok) { alert((await r.json()).error); } load(); };
+for (const id of ['#f-platform','#f-campaign','#f-range']) $(id).onchange = render;
+async function upload(f) {
+  const r = await fetch('/upload', {method:'POST', headers:{'X-Filename':f.name}, body:f});
+  const j = await r.json(); if (!r.ok || j.error) alert(j.error || 'upload failed'); load();
+}
+const drop = $('#drop');
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('on'); };
+drop.ondragleave = () => drop.classList.remove('on');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('on'); for (const f of e.dataTransfer.files) upload(f); };
+$('#file').onchange = e => { for (const f of e.target.files) upload(f); };
+addEventListener('resize', () => D && render());
+load();
+</script>
+</body></html>

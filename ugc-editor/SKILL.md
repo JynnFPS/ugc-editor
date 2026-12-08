@@ -141,16 +141,18 @@ captions); `ugc layout <project>` runs that step alone. The format is documented
 - **Music library (/audio):** `$UGC audio pick <project> [--apply]` picks from ~/.ugc-editor/audio (200 trending
   + the person's own) by beats on the cuts, trend rank and not used by the campaign lately; library songs are set
   `[audio] library_below` (16) LU under the voice. `$UGC audio trending` refreshes the list; `$UGC audio add <file|link>`.
-- **Performance (/performance):** every render logs to ~/.ugc-editor/performance.db. `$UGC perf sync` reads the
-  campaign's posting accounts (`[posting] instagram` in client.toml) and matches posts to exports by length, then
+- **Performance (/performance, /analyze):** every render logs to ~/.ugc-editor/performance.db. `$UGC perf sync` reads the
+  posting accounts (`[posting] instagram / tiktok` in client.toml; the person's own under `me`, in settings.toml) and matches posts to exports by length, then
   picture; `$UGC perf report <Client>` shows trial winners and what top videos share. Use it when writing hooks.
+  `$UGC analyze` opens the Analyze page (stats, what works, earnings from payment sheets in ~/.ugc-editor/payments/);
+  `$UGC perf auto daily|off` only when the person chooses automatic sync.
 - **Self-test:** `$UGC selftest` after changing the editor (generated clip, every rule checked, ~30 s).
 - **Hook variants:** `[[variant]]` tables in project.toml, each with a `label` and any settings (e.g.
   `fx = { title = "..." }`); `$UGC variants <project>` renders `<name>_hookB.mp4` ... for testing hooks.
 - **B-roll:** `$UGC broll <project>` lists the campaign's broll/ and assets/ videos (descriptions in
   `<Client>/broll/index.json`; a sheet for new ones: look at it and describe them there) next to the lines with
   times. Pick cutaways that match what's said and write them as `[[fx.cutaway]]`.
-- **Slash commands** the user may type: /edit /sort /trial /performance /audio /research /new-client /today /review /remember
+- **Slash commands** the user may type: /edit /sort /trial /analyze /performance /audio /research /new-client /today /review /remember
   /deliver /brief /cleanup /setup (files in the repo's `commands/`).
 
 ## This person's own files (never in the repo)
@@ -159,7 +161,7 @@ The repo is shared; everything personal stays on the person's computer:
 - `~/.ugc-editor/settings.toml`: their preferences and client root (/setup writes it).
 - `~/.ugc-editor/notes.md`: their own notes for the editor (old scripts, habits). Read it if it exists.
 - `<Client>/client.md` and `client.toml`: each campaign's rules and settings.
-- `~/.ugc-editor/performance.db` (posted results) and `~/.ugc-editor/audio/` (music library).
+- `~/.ugc-editor/performance.db` (posted results), `payments/` (payment sheets) and `audio/` (music library).
 Never commit client names, footage or personal paths to the repo.
 
 ## Gotchas

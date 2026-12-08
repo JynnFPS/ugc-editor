@@ -12,6 +12,7 @@
   ugc variants <project>      render each [[variant]] in project.toml (e.g. other hook titles) as out/<name>_<label>.mp4
   ugc trial <project> "hook 1" "hook 2" ... [--music f]   trial reels: the same edit with 3-5 hook titles
   ugc perf accounts <Client> @acct | sync [<Client>] | report [<Client>]   what performs once posted
+  ugc analyze [--json]        the Analyze page: your Instagram + TikTok stats, what works, base pay vs bonuses
   ugc audio trending | add <file|reel link> | list | pick <project>   music library (trending + your own)
   ugc selftest                make a talking test clip, edit it, check every rule (no footage needed)
   ugc broll <project>         list b-roll clips (with descriptions) next to the transcript lines, for cutaways
@@ -136,6 +137,8 @@ def main(argv=None):
         from . import web; return web.main(args)
     if cmd == "trial":
         from . import trial; return trial.main(args)
+    if cmd == "analyze":
+        from . import analyze; return analyze.main(args)
     if cmd == "perf":
         from . import perf; return perf.main(args)
     if cmd == "audio":

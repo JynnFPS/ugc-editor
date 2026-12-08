@@ -5,11 +5,12 @@ description = "UGC short-form video editor: WhisperX word timing, zero dead spac
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "whisperx>=3.4",
-  "yt-dlp",
+  "yt-dlp[curl-cffi]",
   "playwright",
   "numpy",
   "pillow",
   "regex",
+  "openpyxl",
 ]
 
 [project.scripts]

@@ -39,12 +39,15 @@ Never write campaign names, client details or personal paths into the repo.
    Locked, don't offer to change: TikTok Sans Bold captions, the red zone.
 6. **Today's Work folder:** /today puts every finished edit from today in one folder (default `~/Desktop/Today's Work`,
    `[today] folder` in settings.toml); yesterday's leave each time it runs. Ask where they want it.
-7. **Optional sign-ins** (nothing needs them): Instagram, to research more than an account's first ~12 posts;
+7. **Analytics (optional):** their Instagram and TikTok @handles, their own (`$UGC perf accounts me instagram|tiktok @x`)
+   and per campaign if those post elsewhere. Then ask: automatic daily sync (`$UGC perf auto daily 10:00`) or manual
+   (/analyze or /performance when they want numbers). Nothing runs in the background unless they pick automatic.
+8. **Optional sign-ins** (nothing needs them): Instagram, to research more than an account's first ~12 posts;
    Pinterest, to pull pins for picture-grid backgrounds. If they want one: `$UGC browser login <site>` opens a
    window where they sign in themselves. Never type or ask for their password.
-8. **Write `~/.ugc-editor/settings.toml`**: `[folders] root = "..."` plus only the settings they changed, each
+9. **Write `~/.ugc-editor/settings.toml`**: `[folders] root = "..."` plus only the settings they changed, each
    with a short comment. Same key names as `<repo>/ugc-editor/rules.toml`. Then `$UGC doctor` again.
-9. **Tour and finish.** Keep it short and friendly:
+10. **Tour and finish.** Keep it short and friendly:
    - Their folder tree: the campaigns root and each campaign with its subfolders, one line saying what each is for
      (inbox = drop raw clips here; raw = talking clips, named by what's said; broll; assets; references; edits = one
      project per video; finished/<date> = exports). Show the Today's Work folder too.
