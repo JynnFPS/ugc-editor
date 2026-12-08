@@ -6,7 +6,7 @@ campaign or client.
 
 ## Get started
 
-Get access to the repo (it's private; ask the owner), then in Claude Code, in any folder, say:
+In Claude Code, in any folder, say:
 
 > Download https://github.com/JynnFPS/ugc-editor to ~/ugc-editor and set it up
 
@@ -153,3 +153,7 @@ session you signed in to.
 ## Needs
 
 Homebrew `ffmpeg` (the miniconda one has no libx264; override with `UGC_FFMPEG`). Python env: `uv sync`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
