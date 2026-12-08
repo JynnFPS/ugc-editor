@@ -3,6 +3,7 @@
   ugc perf accounts <Client | me> [instagram|tiktok] @acct [@acct2 ...]   where that campaign (or you) posts
   ugc perf sync [<Client>]      read each account's posts (views ...), match posts to exports, save
   ugc perf report [<Client>] [--json]   what performs: trial winners, hooks, length, pace, music, platform
+  ugc perf backfill             log finished videos already on disk (from before the database), once
   ugc perf auto [daily HH:MM | off | status]   sync by itself every day (a macOS launchd job), or stop
 
 Every render logs itself (exports table): client, hook, length, words/s, cuts, music, trial group.
@@ -370,6 +371,33 @@ def report(client=None, as_json=False):
     return out
 
 
+def backfill():
+    """Log finished videos already on disk (made before the database existed) so posts can match them."""
+    import glob
+    root = config.root(); c = db(); n = 0
+    have = {r[0] for r in c.execute("select file from exports")}
+    for camp in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+        for f in glob.glob(os.path.join(root, camp, "finished*", "**", "*.mp4"), recursive=True) + \
+                glob.glob(os.path.join(root, camp, "finished videos", "**", "*.mov"), recursive=True):
+            f = os.path.abspath(f)
+            if f in have or "_preview" in f:
+                continue
+            ln = _length(f)
+            if not ln:
+                continue
+            day = dt_date(f)
+            c.execute("insert or ignore into exports (file, client, project, name, date, kind, length) values (?,?,?,?,?,?,?)",
+                      (f, camp, None, os.path.splitext(os.path.basename(f))[0], day, "edit", round(ln, 2)))
+            n += 1
+    c.commit(); c.close()
+    print(f"backfill: {n} finished videos logged")
+
+
+def dt_date(f):
+    m = re.search(r"(\d{4}-\d{2}-\d{2})", f)
+    return m.group(1) if m else datetime.date.fromtimestamp(os.path.getmtime(f)).isoformat()
+
+
 LABEL = "com.ugc-editor.perf-sync"
 PLIST = os.path.expanduser(f"~/Library/LaunchAgents/{LABEL}.plist")
 
@@ -415,6 +443,8 @@ def auto(args):
 
 
 def main(args):
+    if args and args[0] == "backfill":
+        return backfill()
     if not args or args[0] not in ("accounts", "sync", "report", "auto"):
         raise SystemExit(__doc__)
     if args[0] == "auto":
