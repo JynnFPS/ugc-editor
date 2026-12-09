@@ -124,6 +124,12 @@ def edit_checks(R, d):
              "3 AI tools that helped me graduate": "list", "You walk into the exam hall and blank": "you scenario",
              "#ad study smarter": None}
     bad = [h for h, k in cases.items() if k and hooks.kind(h) != k]
+    from . import audio
+    h = lambda c, b, up=0, dn=0: dict(countries=c, best=b, per_day=None, up=up, down=dn, new=0)
+    up = {"tiktok": True, "added": "2026-01-01", "history": {"2026-01-01": h(1, 9), "2026-01-06": h(4, 2, up=3)}}
+    dn = {"tiktok": True, "added": "2026-01-01", "history": {"2026-01-01": h(5, 1), "2026-01-06": h(2, 7, dn=2)}}
+    R.check("trending momentum: rising vs fading", audio.momentum(up) == "rising" and audio.momentum(dn) == "fading",
+            f"{audio.momentum(up)} / {audio.momentum(dn)}")
     R.check("hook types and paid posts recognised", not bad and hooks.PAID.search("#ad study smarter")
             and not hooks.PAID.search("study smarter, not harder"), ", ".join(bad))
 

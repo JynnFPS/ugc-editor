@@ -168,7 +168,8 @@ def _tiktok(acct, n=60):
         url = f"https://www.tiktok.com/{acct}/video/{d['id']}"
         out.append((url, dict(views=d.get("view_count"), likes=d.get("like_count"), comments=d.get("comment_count"),
                               shares=d.get("repost_count"), saves=d.get("save_count"), posted=d.get("timestamp"),
-                              caption=(d.get("description") or "")[:300], length=d.get("duration"))))
+                              caption=(d.get("description") or "")[:300], length=d.get("duration"),
+                              sound=f"{d.get('artist') or ''} - {d['track']}" if d.get("track") else None)))
     if not out:
         print(f"   tiktok {acct}: nothing listed ({(r.stderr or '').strip().splitlines()[-1:] or 'no output'})")
     return out

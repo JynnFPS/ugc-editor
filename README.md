@@ -67,7 +67,7 @@ Code just say "edit these", "sort my clips", "download this reel".
 | `/hooks [<niche or Client>] [@creators]` | proven hooks: reads the hooks of videos that got 2x+ their creator's normal views (paid posts left out) and of their flops, types them (callout, question, open loop …) and compares each type with your own posts, per platform. /trial builds its hooks from this bank |
 | `/analyze [days] [payment sheet]` | simple analytics right in the chat: Instagram and TikTok views, typical views per post, engagement, top 5 posts, and base pay vs bonuses if you add a payment sheet (CSV or Excel). `ugc analyze` opens a fuller page if you ever want one |
 | `/performance [<Client>]` | matches your posted Instagram and TikTok videos to the edits and says what wins: trial hooks, hook type, length, pace, music |
-| `/audio [refresh \| add <file or link> \| pick <Client>]` | music library: 200 trending sounds plus your own audio; picks the track whose beats land on the edit's cuts |
+| `/audio [rising \| refresh \| add <file or link> \| pick <Client>]` | music library: TikTok chart songs with their momentum (new, rising, steady, fading: from daily chart snapshots across 7 markets), your own audio, and a picker that takes rising songs whose beats land on the edit's cuts (fading ones never) |
 | `/today` | puts today's finished edits from every campaign in the Desktop's Today's Work folder |
 | `/review` | a page with today's edits from every campaign: play, approve, leave notes; then the notes get acted on |
 | `/remember <rule> [for <Client>]` | saves a lasting preference so every future edit follows it |

@@ -190,12 +190,14 @@ def _videos(pl, acct, n):
     """[{url, views, posted, caption, length}] newest first."""
     if pl == "tiktok":
         return [dict(url=u, **s) for u, s in perf._tiktok(acct, n)]
-    return [dict(url=u, views=v, posted=None, caption="", length=None) for u, v in perf._reels_tab(acct, n)]
+    return [dict(url=u, views=v, posted=None, caption="", length=None, sound=None) for u, v in perf._reels_tab(acct, n)]
 
 
 def db():
     c = perf.db()
     c.execute(SCHEMA)
+    if "sound" not in [r[1] for r in c.execute("pragma table_info(hooks)")]:
+        c.execute("alter table hooks add column sound text")       # the song the video used (TikTok)
     return c
 
 
@@ -224,8 +226,8 @@ def scan(niche, accts, n=40, top=6, flops=3, every=False):
               f"({sum(r == 'proven' for _, r in chosen)} outliers, {sum(r == 'flop' for _, r in chosen)} flops)")
         for v, role in chosen:
             if c.execute("select 1 from hooks where url=? and onscreen is not null", (v["url"],)).fetchone():
-                c.execute("update hooks set views=?, acct_median=?, outlier=?, role=?, niche=? where url=?",
-                          (v["views"], int(med), v["outlier"], role, niche, v["url"])); continue
+                c.execute("update hooks set views=?, acct_median=?, outlier=?, role=?, niche=?, sound=? where url=?",
+                          (v["views"], int(med), v["outlier"], role, niche, v.get("sound"), v["url"])); continue
             f = _download(v["url"], tmp)
             if not f:
                 print(f"   couldn't download {v['url']}"); continue
@@ -238,12 +240,14 @@ def scan(niche, accts, n=40, top=6, flops=3, every=False):
                 print(f"   skip {v['url']}: {str(e).splitlines()[0][:80]}"); continue
             cap = (v.get("caption") or "").strip().splitlines()[0][:200] if v.get("caption") else ""
             hook = pick(on, sp, cap)
-            c.execute("insert or replace into hooks values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            c.execute("insert or replace into hooks (url, platform, account, niche, views, acct_median, outlier, role, onscreen, spoken, caption, hook, kind, posted, length, scanned) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                       (v["url"], pl, acct, niche, v["views"], int(med), v["outlier"], role, on, sp, cap, hook,
                        kind(hook), v.get("posted"), v.get("length") or media.duration(f), int(now)))
+            c.execute("update hooks set sound=? where url=?", (v.get("sound"), v["url"]))
             c.commit(); added += 1
             print(f"   {v['outlier']:>5.1f}x {v['views']:>10,}  [{kind(hook)}] {hook[:90]}")
             os.remove(f)
+        c.commit()                                                 # updates to hooks already in the bank
     c.close()
     print(f"\n{added} hooks added to '{niche}'. `ugc hooks top {niche}` lists them, `ugc hooks types {niche}` shows what works.")
 
@@ -263,7 +267,7 @@ def import_research():
             o = round(r["views"] / max(med, 1), 2)
             hook = r.get("hook") or r.get("first_line") or ""
             role = "proven" if o >= PROVEN else "flop" if o <= FLOP else "normal"
-            cur = c.execute("insert or ignore into hooks values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            cur = c.execute("insert or ignore into hooks (url, platform, account, niche, views, acct_median, outlier, role, onscreen, spoken, caption, hook, kind, posted, length, scanned) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                       (r["url"], "instagram", S.get("label"), niche, r["views"], int(med), o, role, None, hook,
                        (r.get("caption") or "").split("\n")[0][:200], hook, kind(hook), None, r.get("length_s"), int(time.time())))
             added += cur.rowcount

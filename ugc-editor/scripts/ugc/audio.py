@@ -3,12 +3,17 @@
   ugc audio trending [--n 200] [--no-download]   refresh the trending list and download what's missing
   ugc audio add <file | Instagram reel link | YouTube link> [--name "Title - Artist"]   add your own
   ugc audio list [--own | --trending] [--find text]
+  ugc audio rising [-n 15] [--holiday]           what's rising or new on TikTok right now
   ugc audio pick <project> [--own] [--holiday] [--apply]   best track for this edit (beats on its cuts, trending, not
                                                  used lately by the campaign; holiday songs only with --holiday); --apply writes it
   ugc audio remove <id>
 
-Trending list (refreshed with `trending`, about weekly): Tokchart's free top 10 TikTok songs and sounds for
-the US, UK, Canada and Australia, then the Spotify US daily top 200 (kworb.net) to fill up to --n.
+Trending list (refresh with `trending`, ideally daily: momentum comes from comparing snapshots): Tokchart's free
+TikTok charts (top 10 songs and sounds, worldwide and in 6 countries: rank and rank change; its paid columns are
+not read) and its genre charts (videos made a day). Each track gets a momentum: new, rising, steady or fading,
+from today's rank moves and how its spread, rank and daily videos changed since a snapshot 3-10 days ago.
+Fading tracks are never picked. Songs used by outlier videos in your niches (`ugc hooks scan`) get a boost.
+The Spotify US daily chart (kworb.net) fills up to --n, marked "chart": popular, but not a TikTok trend.
 Audio comes from YouTube (yt-dlp, "<artist> - <title> official audio"). Files and library.json live in
 ~/.ugc-editor/audio/ (yours only, never in the repo). Your own audio is never removed by a refresh;
 trending tracks that drop off the list stay until `ugc cleanup` asks (they're marked, not deleted).
@@ -56,28 +61,62 @@ def _get(url):
 
 
 # ------------------------------------------------------------------ trending lists
+COUNTRIES = ["", "united-states", "uk", "canada", "australia", "philippines", "nigeria"]   # "" = worldwide
+ENGLISH = {"", "united-states", "uk", "canada", "australia"}     # markets whose songs go in the library
+
+
+def _move(r):
+    """Tokchart's rank change (its title: "Up 20", "Down 6", "Same place", "New"): 'new', +n, -n or 0."""
+    m = re.search(r'class="ch-mv[^"]*"[^>]*title="([^"]*)"', r)
+    if not m:
+        return None
+    t = m.group(1).lower()
+    if "new" in t or "entry" in t:
+        return "new"
+    n = re.search(r"(\d+)", t)
+    return 0 if not n else int(n.group(1)) * (1 if t.startswith("up") else -1)
+
+
 def _tokchart(kind, country):
-    """[(artist, title, genre)] from a Tokchart page's ItemList (the free top 10)."""
-    t = _get(f"https://tokchart.com/tiktok-trending-{kind}/{country}")
+    """[{rank, move, artist, title, genre}] from a Tokchart page's free top 10 (rank and rank change only:
+    its videos-per-day and growth columns are paid, so they are not read)."""
+    t = _get(f"https://tokchart.com/tiktok-trending-{kind}" + (f"/{country}" if country else ""))
     out = []
-    for blob in re.findall(r'<script type="application/ld\+json">(.*?)</script>', t, re.S):
-        try:
-            d = json.loads(blob)
-        except ValueError:
-            continue
-        me = d.get("mainEntity") if isinstance(d, dict) else None
-        if not isinstance(me, dict) or me.get("@type") != "ItemList":
-            continue
-        for it in me.get("itemListElement", []):
-            rec = it.get("item") if isinstance(it.get("item"), dict) else {}
-            by = rec.get("byArtist") or []
-            by = [by] if isinstance(by, dict) else by
-            artist = ", ".join(a.get("name", "") for a in by if isinstance(a, dict)).replace(" Official", "")
-            if rec.get("name"):
-                out.append((html.unescape(artist), html.unescape(rec["name"]), rec.get("genre", "")))
-    if not out and kind == "sounds":                           # sounds page: names in /sounds/<artist>-<title>_<id>
-        for slug in dict.fromkeys(re.findall(r'href="https://tokchart.com/sounds/([^"_]+)_\d+"', t)):
-            out.append(("", slug.replace("-", " "), ""))
+    for r in re.findall(r"<tr[^>]*>(.*?)</tr>", t, re.S):
+        rk, ti = re.search(r'ch-rkn">(\d+)', r), re.search(r'ui-t[^"]*">([^<]+)<', r)
+        if rk and ti:
+            a, g = re.search(r'ui-a[^"]*">([^<]*)<', r), re.search(r'ch-genre">([^<]*)<', r)
+            out.append(dict(rank=int(rk.group(1)), move=_move(r), title=html.unescape(ti.group(1).strip()),
+                            artist=html.unescape(a.group(1).strip()).replace(" Official", "") if a else "",
+                            genre=html.unescape(g.group(1).strip()) if g else ""))
+    if not out:                                                # other layouts: the page's ItemList
+        for blob in re.findall(r'<script type="application/ld\+json">(.*?)</script>', t, re.S):
+            try:
+                d = json.loads(blob)
+            except ValueError:
+                continue
+            me = d.get("mainEntity") if isinstance(d, dict) else None
+            for me in (me if isinstance(me, list) else [me]):
+                if not isinstance(me, dict) or me.get("@type") != "ItemList":
+                    continue
+                for i, it in enumerate(me.get("itemListElement", []), 1):
+                    rec = it.get("item") if isinstance(it.get("item"), dict) else {}
+                    by = rec.get("byArtist") or []
+                    by = [by] if isinstance(by, dict) else by
+                    if rec.get("name"):
+                        out.append(dict(rank=i, move=None, title=html.unescape(rec["name"]), genre=rec.get("genre", ""),
+                                        artist=html.unescape(", ".join(b.get("name", "") for b in by if isinstance(b, dict)))
+                                        .replace(" Official", "")))
+    return out
+
+
+def _genres():
+    """Tokchart's genre charts (free): the top songs per genre with videos made a day."""
+    t = _get("https://tokchart.com/genre-charts")
+    out = []
+    for ti, a, pd in re.findall(r'class="mk-t"[^>]*>([^<]+)</a>\s*<div class="mk-a">([^<]*)</div>\s*'
+                                r'<div class="mk-r"><b>([\d,]+)', t):
+        out.append(dict(title=html.unescape(ti.strip()), artist=html.unescape(a.strip()), per_day=int(pd.replace(",", ""))))
     return out
 
 
@@ -89,26 +128,72 @@ def _kworb(n=200):
     return out[:n]
 
 
-def trending_list(n=200):
-    seen, out = set(), []
+def trending_list(n=200, spotify=True):
+    """Today's TikTok charts in 12 markets + genre charts -> one row per track with its spread and moves.
+    Spotify's US daily chart fills up to n (marked: popular, but not a TikTok trend)."""
+    rows = {}
+    def row(a, t, g=""):
+        k = _id(a, t)
+        return rows.setdefault(k, dict(id=k, artist=a, title=t, genre=g, countries=[], best=99, moves={},
+                                       per_day=None, tiktok=True, source=""))
     for kind in ("songs", "sounds"):
-        for c in TOK:
+        for c in COUNTRIES:
             try:
-                rows = _tokchart(kind, c)
+                got = _tokchart(kind, c)
             except Exception as e:
-                print(f"   tokchart {kind}/{c}: {e}"); rows = []
-            for i, (a, t, g) in enumerate(rows, 1):
-                k = _id(a, t)
-                if k not in seen and "original sound" not in t.lower():
-                    seen.add(k); out.append(dict(id=k, artist=a, title=t, genre=g, source=f"TikTok {kind} {c} #{i}"))
+                print(f"   tokchart {kind}/{c or 'worldwide'}: {e}"); continue
+            for r in got:
+                if "original sound" in r["title"].lower() or "original audio" in r["title"].lower():
+                    continue
+                k = _id(r["artist"], r["title"])
+                if c not in ENGLISH and k not in rows:
+                    continue                                   # other markets only add spread to songs we keep
+                x = row(r["artist"], r["title"], r["genre"])
+                x["countries"].append(c or "worldwide"); x["best"] = min(x["best"], r["rank"])
+                if r["move"] is not None:
+                    x["moves"][c or "worldwide"] = r["move"]
+                x["source"] = x["source"] or f"TikTok {kind} {c or 'worldwide'} #{r['rank']}"
     try:
-        for i, (a, t, g) in enumerate(_kworb(400), 1):
-            k = _id(a, t)
-            if k not in seen and len(out) < n:
-                seen.add(k); out.append(dict(id=k, artist=a, title=t, genre=g, source=f"Spotify US daily #{i}"))
+        for r in _genres():
+            x = row(r["artist"], r["title"]); x["per_day"] = max(x["per_day"] or 0, r["per_day"])
+            x["source"] = x["source"] or "TikTok genre chart"
     except Exception as e:
-        print(f"   kworb: {e}")
+        print(f"   tokchart genres: {e}")
+    out = sorted(rows.values(), key=lambda x: (-len(x["countries"]), x["best"]))
+    if spotify:
+        try:
+            for i, (a, t, g) in enumerate(_kworb(400), 1):
+                k = _id(a, t)
+                if k not in rows and len(out) < n:
+                    rows[k] = 1
+                    out.append(dict(id=k, artist=a, title=t, genre=g, countries=[], best=99, moves={}, per_day=None,
+                                    tiktok=False, source=f"Spotify US daily #{i}"))
+        except Exception as e:
+            print(f"   kworb: {e}")
     return out[:n]
+
+
+def momentum(t):
+    """new / rising / steady / fading, from today's rank moves and the change since a snapshot 3-10 days ago."""
+    if not t.get("tiktok", True) or not t.get("history"):
+        return "chart" if not t.get("own") else "own"
+    h = t["history"]; days = sorted(h)
+    cur = h[days[-1]]
+    old = [d for d in days[:-1] if 3 <= (datetime.date.fromisoformat(days[-1]) - datetime.date.fromisoformat(d)).days <= 10]
+    sig = cur.get("up", 0) - cur.get("down", 0)
+    if old:
+        prev = h[old[-1]]
+        sig += cur["countries"] - prev["countries"]
+        sig += (prev["best"] > cur["best"]) - (prev["best"] < cur["best"])
+        if cur.get("per_day") and prev.get("per_day"):
+            r = cur["per_day"] / prev["per_day"]
+            sig += 2 if r > 1.15 else -2 if r < 0.85 else 0
+    first = (datetime.date.fromisoformat(days[-1]) - datetime.date.fromisoformat(t.get("added", days[0]))).days
+    if sig <= -2:
+        return "fading"
+    if cur.get("new") or (first <= 3 and len(days) > 1):
+        return "new"
+    return "rising" if sig >= 1 else "steady"
 
 
 # ------------------------------------------------------------------ files
@@ -159,13 +244,31 @@ def trending(n=200, download=True):
         if not t.get("own"):
             t["trending"] = False
     rows = trending_list(n)
-    print(f"trending list: {len(rows)} tracks")
     for rank, r in enumerate(rows, 1):
         t = have.get(r["id"])
         if not t:
-            t = dict(r, own=False, added=today, used=[]); lib["tracks"].append(t); have[r["id"]] = t
-        t.update(source=r["source"], rank=rank, trending=True, seen=today, genre=r.get("genre") or t.get("genre", ""))
+            t = dict(id=r["id"], artist=r["artist"], title=r["title"], own=False, added=today, used=[])
+            lib["tracks"].append(t); have[r["id"]] = t
+        t.update(source=r["source"], rank=rank, trending=True, seen=today, tiktok=r["tiktok"],
+                 countries=r["countries"], genre=r.get("genre") or t.get("genre", ""))
+        if r["tiktok"]:
+            mv = list(r["moves"].values())
+            h = t.setdefault("history", {})
+            h[today] = dict(countries=len(r["countries"]), best=r["best"], per_day=r["per_day"],
+                            up=sum(1 for m in mv if isinstance(m, int) and m > 0),
+                            down=sum(1 for m in mv if isinstance(m, int) and m < 0), new=sum(1 for m in mv if m == "new"))
+            for d in sorted(h)[:-30]:
+                del h[d]
+    lib["refreshed"] = today
+    for t in lib["tracks"]:
+        t["momentum"] = momentum(t) if t.get("trending") else ("own" if t.get("own") else "off chart")
     save(lib)
+    tally = {}
+    for t in lib["tracks"]:
+        if t.get("trending"):
+            tally[t["momentum"]] = tally.get(t["momentum"], 0) + 1
+    print(f"trending list: {len(rows)} tracks: " + ", ".join(f"{v} {k}" for k, v in sorted(tally.items())) +
+          " (chart = Spotify fill, not a TikTok trend; fading ones are never picked)")
     if download:
         todo = [t for t in lib["tracks"] if t.get("trending") and not (t.get("file") and os.path.exists(t["file"]))]
         print(f"downloading {len(todo)} missing tracks (YouTube audio)...")
@@ -213,11 +316,11 @@ def ls(args):
     rows = [t for t in lib["tracks"] if ("--own" not in args or t.get("own"))
             and ("--trending" not in args or t.get("trending"))
             and (not q or q in f"{t['artist']} {t['title']}".lower())]
-    rows.sort(key=lambda t: (not t.get("own"), t.get("rank") or 999))
+    rows.sort(key=lambda t: (not t.get("own"), -trend_score(t)))
     for t in rows:
-        tag = "own" if t.get("own") else f"#{t.get('rank')}" if t.get("trending") else "old"
+        tag = "own" if t.get("own") else (t.get("momentum") or f"#{t.get('rank')}") if t.get("trending") else "old"
         have = "" if t.get("file") and os.path.exists(t["file"]) else "  (no audio)"
-        print(f"{tag:>5}  {t.get('bpm') or '?':>3} bpm  {t['artist'] + ' - ' if t['artist'] else ''}{t['title']}"
+        print(f"{tag:>9}  {t.get('bpm') or '?':>3} bpm  {t['artist'] + ' - ' if t['artist'] else ''}{t['title']}"
               f"  [{t['id']}]{have}")
     print(f"{len(rows)} tracks")
 
@@ -232,6 +335,65 @@ def remove(tid):
 
 
 # ------------------------------------------------------------------ pick
+MOMENTUM = {"rising": 1.0, "new": 0.9, "steady": 0.6, "own": 0.7, "chart": 0.25, "fading": 0.05}
+
+
+def niche_sounds():
+    """{track id: [(outlier, account)]}: songs used by videos that beat their creator's normal (`ugc hooks scan`)."""
+    try:
+        from . import hooks
+        c = hooks.db()
+        rows = c.execute("select sound, outlier, account from hooks where role='proven' and sound is not null "
+                         f"and niche not like '{hooks.MINE}%'").fetchall()
+        c.close()
+    except Exception:
+        return {}
+    out = {}
+    for snd, o, a in rows:
+        artist, _, title = snd.partition(" - ")
+        if title and "original sound" not in title.lower():
+            out.setdefault(_id(artist, title), []).append((o, a))
+            out.setdefault(_id("", title), []).append((o, a))
+    return out
+
+
+def trend_score(t, niche=None):
+    m = MOMENTUM.get(t.get("momentum") or ("own" if t.get("own") else "steady"), 0.6)
+    spread = min(len(t.get("countries") or []), 6) / 6
+    score = m * (0.6 + 0.4 * spread) if t.get("tiktok", True) and not t.get("own") else m
+    if niche and (t["id"] in niche or _id("", t["title"]) in niche):
+        score += 0.15
+    return round(score, 3)
+
+
+def why(t, niche=None):
+    """A few words on why a track is in the running."""
+    if t.get("own"):
+        w = "your own audio"
+    elif not t.get("tiktok", True):
+        w = "Spotify chart (not a TikTok trend)"
+    else:
+        n = len(t.get("countries") or [])
+        w = f"{t.get('momentum', 'steady')} on TikTok, in {n} chart{'s' if n != 1 else ''}"
+    hits = (niche or {}).get(t["id"]) or (niche or {}).get(_id("", t["title"]))
+    if hits:
+        o, a = max(hits)
+        w += f"; used in a {o:.0f}x video by {a}"
+    return w
+
+
+def rising(n=15, holiday=False):
+    lib = load(); niche = niche_sounds()
+    rows = [t for t in lib["tracks"] if t.get("trending") and t.get("momentum") in ("rising", "new")
+            and (holiday or not HOLIDAY.search(f"{t['title']} {t.get('genre', '')}"))]
+    rows.sort(key=lambda t: -trend_score(t, niche))
+    for t in rows[:n]:
+        have = "" if t.get("file") and os.path.exists(t["file"]) else "  (no audio yet)"
+        print(f"{t['momentum']:>7}  {t['artist'] + ' - ' if t['artist'] else ''}{t['title']}  ({why(t, niche)}){have}")
+    if not rows:
+        print("nothing rising yet: run `ugc audio trending` (momentum gets sharper after a few days of snapshots)")
+
+
 def pick(proj, own_only=False, apply=False, top=40, holiday=False):
     import numpy as np
     from . import beats
@@ -245,9 +407,14 @@ def pick(proj, own_only=False, apply=False, top=40, holiday=False):
             and (t.get("own") or t.get("trending")) and (not own_only or t.get("own"))]
     if not holiday:                                            # holiday songs only when asked (--holiday)
         pool = [t for t in pool if not HOLIDAY.search(f"{t['title']} {t.get('genre', '')}")]
+    pool = [t for t in pool if t.get("momentum") != "fading"] or pool     # past their peak: never, unless nothing else
     if not pool:
         raise SystemExit("no tracks with audio yet: ugc audio trending, or ugc audio add <file>")
-    pool.sort(key=lambda t: (not t.get("own"), t.get("rank") or 999))
+    niche = niche_sounds()
+    pool.sort(key=lambda t: -trend_score(t, niche))
+    age = (today - datetime.date.fromisoformat(lib.get("refreshed", "2000-01-01"))).days
+    if age > 3:
+        print(f"note: the trending charts are {age} days old; `ugc audio trending` refreshes them (and their momentum)")
     scored = []
     for t in pool[:top]:
         recent = [u for u in t.get("used", []) if u.get("client") == client and
@@ -262,14 +429,13 @@ def pick(proj, own_only=False, apply=False, top=40, holiday=False):
             if len(b) and len(cuts):
                 best = max(best, int((np.min(np.abs(cuts[:, None] - b[None, :]), axis=1) <= 0.05).sum()))
         on_beat = best / len(cuts) if len(cuts) else 0
-        trend = 0.7 if t.get("own") else 1 - (t.get("rank") or 200) / 220
+        trend = trend_score(t, niche)
         score = 0.55 * on_beat + 0.45 * trend - (0.6 if recent else 0)
         scored.append((score, on_beat, t))
     scored.sort(key=lambda x: -x[0])
     print(f"best tracks for {os.path.basename(proj)} ({total:.1f}s, {len(cuts)} cuts):")
     for s, ob, t in scored[:5]:
-        tag = "own" if t.get("own") else f"trending #{t.get('rank')}"
-        print(f"  {s:.2f}  {ob:>4.0%} of cuts on a beat  {tag:<12} {t['artist'] + ' - ' if t['artist'] else ''}{t['title']}")
+        print(f"  {s:.2f}  {ob:>4.0%} of cuts on a beat  {why(t, niche):<34} {t['artist'] + ' - ' if t['artist'] else ''}{t['title']}")
     if not scored:
         raise SystemExit("no track could be analysed")
     best = scored[0][2]
@@ -323,6 +489,8 @@ def main(args):
         return add(rest[0], name)
     if cmd == "list":
         return ls(rest)
+    if cmd == "rising":
+        return rising(int(rest[rest.index("-n") + 1]) if "-n" in rest else 15, "--holiday" in rest)
     if cmd == "remove" and rest:
         return remove(rest[0])
     if cmd == "pick" and rest:

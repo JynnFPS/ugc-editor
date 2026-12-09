@@ -138,9 +138,12 @@ captions); `ugc layout <project>` runs that step alone. The format is documented
 - **Trial reels (/trial):** `$UGC trial <project> "hook 1" "hook 2 / line 2" ...` exports the same edit once per
   hook (`<name>_trial<N>.mp4`), logged as one trial group in the performance database. Hooks: 3-5 different
   angles (callout, POV, curiosity, result first, problem), 2-3 short lines split by " / ", at most one emoji.
-- **Music library (/audio):** `$UGC audio pick <project> [--apply]` picks from ~/.ugc-editor/audio (200 trending
-  + the person's own) by beats on the cuts, trend rank and not used by the campaign lately; library songs are set
-  `[audio] library_below` (16) LU under the voice. `$UGC audio trending` refreshes the list; `$UGC audio add <file|link>`.
+- **Music library (/audio):** `$UGC audio pick <project> [--apply]` picks from ~/.ugc-editor/audio (TikTok chart
+  tracks + Spotify fill + the person's own) by beats on the cuts, TikTok momentum (new/rising/steady; fading never),
+  chart spread, use in niche outlier videos and not used by the campaign lately; library songs are set
+  `[audio] library_below` (16) LU under the voice. `$UGC audio trending` snapshots the charts (run it when they're
+  over 2 days old: momentum comes from comparing snapshots); `$UGC audio rising` lists what's rising;
+  `$UGC audio add <file|link>`. Tokchart's paid columns (videos a day, growth) are never read.
 - **Proven hooks (/hooks):** `$UGC hooks scan <niche> tiktok:@a instagram:@b ...` reads the hooks (on-screen text
   in the first seconds, first words said) of each creator's outliers (views / that creator's median, 2x+ = proven;
   paid posts left out) and a few flops, and types them (callout, question, open loop, you scenario, list, result,
