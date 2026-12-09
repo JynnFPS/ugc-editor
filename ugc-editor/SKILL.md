@@ -141,6 +141,12 @@ captions); `ugc layout <project>` runs that step alone. The format is documented
 - **Music library (/audio):** `$UGC audio pick <project> [--apply]` picks from ~/.ugc-editor/audio (200 trending
   + the person's own) by beats on the cuts, trend rank and not used by the campaign lately; library songs are set
   `[audio] library_below` (16) LU under the voice. `$UGC audio trending` refreshes the list; `$UGC audio add <file|link>`.
+- **Proven hooks (/hooks):** `$UGC hooks scan <niche> tiktok:@a instagram:@b ...` reads the hooks (on-screen text
+  in the first seconds, first words said) of each creator's outliers (views / that creator's median, 2x+ = proven;
+  paid posts left out) and a few flops, and types them (callout, question, open loop, you scenario, list, result,
+  warning, secret, story, POV, comment reply). `$UGC hooks mine me|<Client>` does the same for the person's own
+  posts. `$UGC hooks suggest <niche> --client <Client>` is what /trial reads: base every hook on a proven pattern,
+  pick types per platform (they differ: a callout can win on Instagram and flop on TikTok), never copy one word for word.
 - **Performance (/performance, /analyze):** every render logs to ~/.ugc-editor/performance.db. `$UGC perf sync` reads the
   posting accounts (`[posting] instagram / tiktok` in client.toml; the person's own under `me`, in settings.toml) and matches posts to exports by length, then
   picture; `$UGC perf report <Client>` shows trial winners and what top videos share. Use it when writing hooks.
@@ -152,7 +158,7 @@ captions); `ugc layout <project>` runs that step alone. The format is documented
 - **B-roll:** `$UGC broll <project>` lists the campaign's broll/ and assets/ videos (descriptions in
   `<Client>/broll/index.json`; a sheet for new ones: look at it and describe them there) next to the lines with
   times. Pick cutaways that match what's said and write them as `[[fx.cutaway]]`.
-- **Slash commands** the user may type: /edit /sort /trial /analyze /performance /audio /research /new-client /today /review /remember
+- **Slash commands** the user may type: /edit /sort /trial /hooks /analyze /performance /audio /research /new-client /today /review /remember
   /deliver /brief /cleanup /setup (files in the repo's `commands/`).
 
 ## This person's own files (never in the repo)

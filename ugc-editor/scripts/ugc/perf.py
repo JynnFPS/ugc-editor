@@ -42,7 +42,7 @@ PLATFORMS = ("instagram", "tiktok")
 
 def db():
     os.makedirs(config.USER_DIR, exist_ok=True)
-    c = sqlite3.connect(DB)
+    c = sqlite3.connect(DB, timeout=60)                      # another run (a sync) may be writing
     c.executescript(SCHEMA)
     for t, col, typ in NEW_COLS:                               # older databases
         if col not in [r[1] for r in c.execute(f"pragma table_info({t})")]:

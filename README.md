@@ -22,7 +22,7 @@ editor/                     this repo
   CLAUDE.md                 first-run welcome: Claude reads it when opened in this folder
   pyproject.toml, uv.lock   Python env (.venv, made by `uv sync`)
   setup.sh                  install: Python env + links into ~/.claude (then /setup in Claude Code)
-  commands/                 slash commands: /setup /edit /sort /research /new-client /today /review /remember /deliver /brief /cleanup (linked into ~/.claude/commands)
+  commands/                 slash commands: /setup /edit /sort /trial /hooks /audio /analyze /performance /research /new-client /today /review /remember /deliver /brief /cleanup (linked into ~/.claude/commands)
   ugc-editor/               the skill (linked into ~/.claude/skills/ugc-editor)
     SKILL.md                what Claude reads: when to use it, workflow, rules, QA
     rules.toml              house rules (red zone, captions, cuts, audio)
@@ -64,6 +64,7 @@ Code just say "edit these", "sort my clips", "download this reel".
 | `/edit <Client>` | sorts the inbox and edits every new raw clip, using the client's `style.md` |
 | `/sort <Client>` | names and files the inbox only |
 | `/trial <Client> [edit]` | trial reels: writes 3-5 hooks in different angles and exports the edit once per hook |
+| `/hooks [<niche or Client>] [@creators]` | proven hooks: reads the hooks of videos that got 2x+ their creator's normal views (paid posts left out) and of their flops, types them (callout, question, open loop …) and compares each type with your own posts, per platform. /trial builds its hooks from this bank |
 | `/analyze [days] [payment sheet]` | simple analytics right in the chat: Instagram and TikTok views, typical views per post, engagement, top 5 posts, and base pay vs bonuses if you add a payment sheet (CSV or Excel). `ugc analyze` opens a fuller page if you ever want one |
 | `/performance [<Client>]` | matches your posted Instagram and TikTok videos to the edits and says what wins: trial hooks, hook type, length, pace, music |
 | `/audio [refresh \| add <file or link> \| pick <Client>]` | music library: 200 trending sounds plus your own audio; picks the track whose beats land on the edit's cuts |

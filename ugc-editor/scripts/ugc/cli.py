@@ -13,6 +13,7 @@
   ugc trial <project> "hook 1" "hook 2" ... [--music f]   trial reels: the same edit with 3-5 hook titles
   ugc perf accounts <Client> @acct | sync [<Client>] | report [<Client>]   what performs once posted
   ugc analyze [--json]        the Analyze page: your Instagram + TikTok stats, what works, base pay vs bonuses
+  ugc hooks scan <niche> @creator ... | top | types | suggest   proven hooks: hooks of videos that beat their creator's normal
   ugc audio trending | add <file|reel link> | list | pick <project>   music library (trending + your own)
   ugc selftest                make a talking test clip, edit it, check every rule (no footage needed)
   ugc broll <project>         list b-roll clips (with descriptions) next to the transcript lines, for cutaways
@@ -141,6 +142,8 @@ def main(argv=None):
         from . import analyze; return analyze.main(args)
     if cmd == "perf":
         from . import perf; return perf.main(args)
+    if cmd == "hooks":
+        from . import hooks; return hooks.main(args)
     if cmd == "audio":
         from . import audio; return audio.main(args)
     if cmd == "selftest":

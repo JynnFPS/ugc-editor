@@ -118,6 +118,14 @@ def edit_checks(R, d):
     n = c.execute("select count(*) from exports where file=?", (out,)).fetchone()[0]
     c.execute("delete from exports where file=?", (out,)); c.commit(); c.close()
     R.check("export logged to the performance database", n == 1)
+    from . import hooks
+    cases = {"Physics students!!! this website is a DREAM": "callout", "POV: it's 3am and the exam is at 8": "POV",
+             "Keep watching to see how to study better": "open loop", "Want 80%+ in Physics?": "question",
+             "3 AI tools that helped me graduate": "list", "You walk into the exam hall and blank": "you scenario",
+             "#ad study smarter": None}
+    bad = [h for h, k in cases.items() if k and hooks.kind(h) != k]
+    R.check("hook types and paid posts recognised", not bad and hooks.PAID.search("#ad study smarter")
+            and not hooks.PAID.search("study smarter, not harder"), ", ".join(bad))
 
 
 def main(args):
