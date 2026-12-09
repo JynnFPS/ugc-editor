@@ -6,7 +6,7 @@ What it builds, scene by scene:
   past the recording's end the app's own edge colour continues);
 - the speaker's green-screen cutout at a spot: "hook" (centred, bigger, tight under the title), "LL"/"LR"
   (low left/right: over the ground of the top picture and the top of the bottom one), "TR" (top right,
-  above the button column), or [x, y];
+  above the button column), [x, y], or "none" (voice-over only: the background plays alone);
 - the hook title (until the first section header) and numbered section headers.
 
 Every placement is checked: no cutout box, title or header may touch the red zone, and no cutout box may
@@ -222,7 +222,7 @@ def layout(proj, cfg):
         sc["hdr"] = cur
         if cur and cur not in hdr_at:
             im = hst.image(cur); hdr_at[cur] = (im, ((W - im.width) // 2, header_y - im.height // 2))
-    title_end = next((sc["t0"] for sc in scenes if sc["hdr"]), next((sc["t0"] for sc in scenes if sc.get("spot") != "hook"), total))
+    title_end = next((sc["t0"] for sc in scenes if sc["hdr"]), next((sc["t0"] for sc in scenes if sc.get("spot", "LL") not in ("hook",)), total))
     for im, (x, y) in zip(title, title_at):
         zone.check(np.asarray(im)[:, :, 3], x, y, "hook title line")
     for h, (im, (x, y)) in hdr_at.items():
@@ -232,6 +232,9 @@ def layout(proj, cfg):
     cap_top = min(c["y"] for c in caps) if caps else H
     for k, sc in enumerate(scenes):
         spot = sc.get("spot", "LL"); s = hook_scale if spot == "hook" else scale
+        if spot == "none":                                    # voice-over: no cutout in this scene
+            sc["xy"], sc["size"], sc["src_rows"] = None, None, 0
+            continue
         w = round((cx1 - cx0) * s); full = round(src_h * s)
         if spot == "hook":
             head = min(tframe(sc["t0"], sc["t1"]) or [crop_top]) - crop_top
@@ -281,11 +284,12 @@ def layout(proj, cfg):
         sc = scenes[k]
         bg = sc["bg"]
         frame = (bg[min(int((t - sc["t0"]) * FPS + 1e-6), len(bg) - 1)] if isinstance(bg, list) else bg).copy()
-        spk = cutout(fr[crop_top:crop_top + sc["src_rows"], cx0:cx1], level)
-        if n % 90 == 0:                                       # the screen must be fully gone
-            a = np.asarray(spk)[..., 3]
-            leftover = max(leftover, float(a[:40, :40].max()), float(a[:40, -40:].max()))
-        spk = spk.resize(sc["size"], Image.LANCZOS); frame.paste(spk, sc["xy"], spk)
+        if sc["xy"] is not None:
+            spk = cutout(fr[crop_top:crop_top + sc["src_rows"], cx0:cx1], level)
+            if n % 90 == 0:                                   # the screen must be fully gone
+                a = np.asarray(spk)[..., 3]
+                leftover = max(leftover, float(a[:40, :40].max()), float(a[:40, -40:].max()))
+            spk = spk.resize(sc["size"], Image.LANCZOS); frame.paste(spk, sc["xy"], spk)
         if t < title_end:
             for im, xy in zip(title, title_at):
                 frame.paste(im, xy, im)
