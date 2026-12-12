@@ -4,6 +4,8 @@
   ugc perf sync [<Client>]      read each account's posts (views ...), match posts to exports, save
   ugc perf report [<Client>] [--json]   what performs: trial winners, hooks, length, pace, music, platform
   ugc perf backfill             log finished videos already on disk (from before the database), once
+  ugc perf log <file.mp4> [--client C] [--hook "a / b"] [--group G] [--music M] [--kind trial]
+                                log a video made outside `ugc render` (custom scripts), so posts match it
   ugc perf auto [daily HH:MM | off | status]   sync by itself every day (a macOS launchd job), or stop
 
 Every render logs itself (exports table): client, hook, length, words/s, cuts, music, trial group.
@@ -79,6 +81,25 @@ def log_export(proj, cfg, out, total, clips, kind="edit", group=None, hook=None)
            " ".join(w["w"] for w in words[:10]))
     with db() as c:
         c.execute("insert or replace into exports values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", row)
+
+
+def log_file(f, client=None, hook=None, group=None, music=None, kind="edit"):
+    """Log a finished video made outside `ugc render`, with its hook, music and trial group.
+    Keeps what was logged before for anything not given."""
+    f = os.path.abspath(f)
+    ln = _length(f)
+    if not ln:
+        raise SystemExit(f"can't read {f}")
+    with db() as c:
+        old = c.execute("select client, hook, trial_group, music, kind from exports where file=?", (f,)).fetchone()
+        o = dict(zip(["client", "hook", "group", "music", "kind"], old or [None] * 5))
+        c.execute("insert or replace into exports (file, client, project, name, date, kind, trial_group, hook, length, "
+                  "music) values (?,?,?,?,?,?,?,?,?,?)",
+                  (f, client or o["client"], None, os.path.splitext(os.path.basename(f))[0], dt_date(f),
+                   kind if kind != "edit" or not o["kind"] else o["kind"], group or o["group"], hook or o["hook"],
+                   round(ln, 2), music or o["music"]))
+    print(f"logged {os.path.basename(f)}: {round(ln, 2)} s, hook {hook or o['hook']!r}, group {group or o['group']}, "
+          f"music {music or o['music']}  (unmatched posts are matched again at the next sync)")
 
 
 # ------------------------------------------------------------------ accounts
@@ -446,6 +467,11 @@ def auto(args):
 def main(args):
     if args and args[0] == "backfill":
         return backfill()
+    if args and args[0] == "log":
+        if len(args) < 2:
+            raise SystemExit("usage: ugc perf log <file.mp4> [--client C] [--hook ...] [--group G] [--music M] [--kind K]")
+        opt = lambda k: args[args.index(k) + 1] if k in args else None
+        return log_file(args[1], opt("--client"), opt("--hook"), opt("--group"), opt("--music"), opt("--kind") or "edit")
     if not args or args[0] not in ("accounts", "sync", "report", "auto"):
         raise SystemExit(__doc__)
     if args[0] == "auto":
