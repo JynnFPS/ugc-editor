@@ -23,6 +23,13 @@ scenes.toml (in the project folder):
     crop_top = 420                   # keep out a title, text or buttons burned into the footage
     crop_bottom = 1580
 
+    key = "person"                   # footage WITHOUT a green screen: cut the speaker out with Apple Vision person
+                                     # segmentation (largest shape only, edge hardened, flicker smoothed); default "green"
+
+    [[scene]]
+    at = "these are"                 # full = true: the talking head as filmed, full screen (no background, no cutout)
+    full = true
+
     [[scene]]
     at = "10 out of 10"              # where it starts: the first words of that moment, matched in order
     grid = ["thrift_11", "thrift_3", "gravy_9", "friendstable_9"]
@@ -104,6 +111,76 @@ def cutout(rgb, level):
     return Image.fromarray(np.dstack([r, g, b, np.asarray(m, np.float32)]).clip(0, 255).astype(np.uint8), "RGBA")
 
 
+# --------------------------------------------------------------------------- person key (no green screen)
+SEG_BIN = os.path.expanduser("~/.ugc-editor/bin/segment")
+
+
+def _seg_bin():
+    src = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools", "segment.swift")
+    if not os.path.exists(SEG_BIN) or os.path.getmtime(SEG_BIN) < os.path.getmtime(src):
+        os.makedirs(os.path.dirname(SEG_BIN), exist_ok=True)
+        print("   compiling the person segmenter (one time)...")
+        subprocess.run(["swiftc", "-O", src, "-o", SEG_BIN], check=True, capture_output=True)
+    return SEG_BIN
+
+
+def person_mattes(work, cut, frames, W, H):
+    """{frame index: float matte 0-1 at W x H} for the given cut frames, via Apple Vision person segmentation.
+    Cleaned: only the largest shape is kept (drops lamps, fans and other people), the edge is hardened so held
+    products stay solid, and each matte is blended 35% with the previous frame's to stop edge flicker."""
+    from scipy import ndimage
+    fd, md = os.path.join(work, "segframes"), os.path.join(work, "segmattes")
+    for d in (fd, md):
+        os.makedirs(d, exist_ok=True)
+        for f in os.listdir(d):
+            os.remove(os.path.join(d, f))
+    want = sorted(set(frames))
+    paths = []
+    for n, fr in enumerate(_frames(cut, W, H)):
+        if n in frames:
+            p = os.path.join(fd, f"{n:05d}.png"); Image.fromarray(fr).save(p, compress_level=1); paths.append(p)
+    from .fx import _face_bin
+    heads = {}                                                # no matte above the hair line: a lamp or fan touching the
+    for i in range(0, len(paths), 60):                        # head would otherwise join the "largest shape"
+        subprocess.run([_seg_bin(), md] + paths[i:i + 60], check=True, capture_output=True)
+        res = subprocess.run([_face_bin()] + paths[i:i + 60], capture_output=True, text=True).stdout
+        for line in res.splitlines():
+            p = line.split()
+            if len(p) == 5:
+                brow, chin = int(p[1]), int(p[2])
+                heads[int(os.path.basename(p[0])[:5])] = max(0, brow - round(0.95 * (chin - brow)))
+    out, prev = {}, None
+    for n in want:
+        p = os.path.join(md, f"{n:05d}.png")
+        if not os.path.exists(p):
+            raise SystemExit(f"LAYOUT FAIL: person segmentation found nobody in cut frame {n}")
+        a = np.asarray(Image.open(p).convert("L"), np.float32) / 255
+        top = heads.get(n, heads.get(n - 1)) or 0
+        solid = np.nonzero((a >= 0.97).sum(1) > 20)[0]        # Vision is sure of the person (1.0) and unsure of a
+        if len(solid):                                        # fan or lamp above the head (0.5-0.8): nothing above
+            top = max(top, int(solid[0]) - 10)                # the first solid row stays
+        if top:
+            a = a.copy(); a[:top] = 0
+        lab, k = ndimage.label(a > 0.35)
+        if k > 1:
+            sizes = ndimage.sum(np.ones_like(a), lab, range(1, k + 1))
+            keep = ndimage.binary_dilation(lab == 1 + int(np.argmax(sizes)), iterations=6)
+            a = a * keep
+        a = np.clip((a - 0.2) / 0.45, 0, 1)
+        if prev is not None and n - 1 in out:
+            a = 0.65 * a + 0.35 * prev
+        out[n] = prev = a
+    for d in (fd, md):
+        for f in os.listdir(d):
+            os.remove(os.path.join(d, f))
+    return out
+
+
+def person_cutout(rgb, matte):
+    m = Image.fromarray((matte * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2))
+    return Image.fromarray(np.dstack([rgb, np.asarray(m)]).astype(np.uint8), "RGBA")
+
+
 # --------------------------------------------------------------------------- backgrounds
 def _cover(img, w, h):
     img = img.convert("RGB"); s = max(w / img.width, h / img.height)
@@ -120,14 +197,19 @@ def _grid(names, pins, W, H):
     return g
 
 
-def _video(path, start, speed, offset, dur, W, H, FPS):
-    """Demo recording, full width, slid up by `offset` px; rows past its end continue its own edge colour."""
-    w0, h0 = map(int, media.run([media.FP, "-v", "error", "-select_streams", "v:0", "-show_entries",
-                                 "stream=width,height", "-of", "csv=p=0:s=x", path]).stdout.strip().split("x")[:2])
-    h = round(W * h0 / w0 / 2) * 2
+def _video(path, start, speed, offset, dur, W, H, FPS, cover=False):
+    """Demo recording, full width, slid up by `offset` px; rows past its end continue its own edge colour.
+    cover=True (camera b-roll): fill the frame, centre-cropped, phone rotation applied."""
+    if cover:
+        h = H
+        vf = f"setpts=PTS/{speed},fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H}"
+    else:
+        w0, h0 = map(int, media.run([media.FP, "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                     "stream=width,height", "-of", "csv=p=0:s=x", path]).stdout.strip().split("x")[:2])
+        h = round(W * h0 / w0 / 2) * 2
+        vf = f"setpts=PTS/{speed},fps={FPS},scale={W}:{h}:flags=lanczos"
     raw = subprocess.run([media.FF, "-v", "error", "-ss", f"{start}", "-t", f"{(dur + 0.1) * speed:.3f}", "-i", path, "-an",
-                          "-vf", f"setpts=PTS/{speed},fps={FPS},scale={W}:{h}:flags=lanczos", "-f", "rawvideo",
-                          "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+                          "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
     n = len(raw) // (W * h * 3)
     if n < dur * FPS - 2:
         raise SystemExit(f"LAYOUT FAIL: {os.path.basename(path)} from {start}s runs out after {n / FPS:.2f}s "
@@ -187,20 +269,42 @@ def layout(proj, cfg):
         sc["t0"], sc["t1"] = starts[k], starts[k + 1]
 
     # ---- the screen and the speaker's height
-    first = next(_frames(cut, W, H, every=1000))
-    level = screen_level(first)
-    if level < 30:
-        raise SystemExit(f"LAYOUT FAIL: the top corners don't look like a green screen (green-minus-red {level:.0f})")
+    key = L.get("key", "green")                               # green | person (no green screen: Apple Vision)
+    for sc in scenes:
+        if sc.get("full"):                                    # the talking head as filmed, full screen
+            sc["spot"] = "none"
     cx0, cx1 = L.get("crop_x", [0, W])                       # columns of the source the cutout may use
     min_top = L.get("crop_top", 0)                            # first source row the cutout may use (skips burned-in text)
-    tops = []
-    for fr in _frames(cut, W, H, every=1, scale=4):
-        fg = (fr[..., 1].astype(int) - fr[..., 0]) < 0.5 * level
-        fg[:min_top // 4] = False                             # rows above crop_top (burned-in text) never count
-        rows = np.nonzero(fg[:, max(cx0 // 4, 12):min(cx1 // 4, W // 4 - 12)].sum(1) > 5)[0]
-        tops.append(4 * int(rows[0]) if len(rows) else H)
+    nf = round(total * FPS) + 2
+    mattes, level = {}, 0.0
+    if key == "person":
+        need = [n for sc in scenes if sc.get("spot", "LL") != "none"
+                for n in range(int(sc["t0"] * FPS + 1e-6), int(sc["t1"] * FPS + 1e-6) + 1)]
+        mattes = person_mattes(work, cut, set(need), W, H)
+        tops = [H] * nf
+        for n, a in mattes.items():
+            sub = a[min_top:, max(cx0, 48):min(cx1, W - 48)] > 0.5
+            rows = np.nonzero(sub.sum(1) > 20)[0]
+            if n < nf:
+                tops[n] = min_top + int(rows[0]) if len(rows) else H
+    else:
+        first = next(_frames(cut, W, H, every=1000))
+        level = screen_level(first)
+        if level < 30:
+            raise SystemExit(f"LAYOUT FAIL: the top corners don't look like a green screen (green-minus-red {level:.0f}); "
+                             f'for footage without one set key = "person" in [layout]')
+        tops = []
+        for fr in _frames(cut, W, H, every=1, scale=4):
+            fg = (fr[..., 1].astype(int) - fr[..., 0]) < 0.5 * level
+            fg[:min_top // 4] = False                         # rows above crop_top (burned-in text) never count
+            rows = np.nonzero(fg[:, max(cx0 // 4, 12):min(cx1 // 4, W // 4 - 12)].sum(1) > 5)[0]
+            tops.append(4 * int(rows[0]) if len(rows) else H)
     tframe = lambda t0, t1: tops[int(t0 * FPS):max(int(t0 * FPS) + 1, int(t1 * FPS))]
-    crop_top = max(min_top, min(tops) - 12)
+    if key == "person":                                       # a raised hand or product must not set the crop
+        used = sorted(t for n, t in enumerate(tops) if n in mattes)
+        crop_top = max(min_top, (used[len(used) // 50] if used else H) - 12)
+    else:
+        crop_top = max(min_top, min(tops) - 12)
     src_h = L.get("crop_bottom", H) - crop_top                # crop_bottom: last source row the cutout may use
 
     # ---- text
@@ -222,7 +326,7 @@ def layout(proj, cfg):
         sc["hdr"] = cur
         if cur and cur not in hdr_at:
             im = hst.image(cur); hdr_at[cur] = (im, ((W - im.width) // 2, header_y - im.height // 2))
-    title_end = next((sc["t0"] for sc in scenes if sc["hdr"]), next((sc["t0"] for sc in scenes if sc.get("spot", "LL") not in ("hook",)), total))
+    title_end = next((sc["t0"] for sc in scenes if sc["hdr"]), next((sc["t0"] for sc in scenes if sc.get("spot", "LL") not in ("hook",) and not sc.get("full")), total))
     for im, (x, y) in zip(title, title_at):
         zone.check(np.asarray(im)[:, :, 3], x, y, "hook title line")
     for h, (im, (x, y)) in hdr_at.items():
@@ -260,14 +364,21 @@ def layout(proj, cfg):
                     raise SystemExit(f'LAYOUT FAIL: cutout in scene "{sc["at"]}" overlaps caption "{c["text"]}"')
 
     # ---- backgrounds
+    broll = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(proj))), "broll")
     for sc in scenes:
-        if "grid" in sc:
+        if sc.get("full"):
+            sc["bg"] = None
+        elif "video" in sc and not os.path.exists(os.path.join(demos, sc["video"])) \
+                and os.path.exists(os.path.join(broll, sc["video"])):      # the campaign's own b-roll
+            sc["bg"] = _video(os.path.join(broll, sc["video"]), sc.get("start", 0), sc.get("speed", 1.0),
+                              sc.get("offset", 0), sc["t1"] - sc["t0"], W, H, FPS, cover=True)
+        elif "grid" in sc:
             sc["bg"] = _grid(sc["grid"], pins, W, H)
         elif "image" in sc:
             sc["bg"] = _cover(Image.open(os.path.join(demos or pins, sc["image"])), W, H)
         elif "video" in sc:
             sc["bg"] = _video(os.path.join(demos, sc["video"]), sc.get("start", 0), sc.get("speed", 1.0),
-                              sc.get("offset", 0), sc["t1"] - sc["t0"], W, H, FPS)
+                              sc.get("offset", 0), sc["t1"] - sc["t0"], W, H, FPS, cover=sc.get("fit") == "cover")
         else:
             raise SystemExit(f'LAYOUT FAIL: scene "{sc["at"]}" needs grid, image or video')
 
@@ -283,8 +394,18 @@ def layout(proj, cfg):
             k += 1
         sc = scenes[k]
         bg = sc["bg"]
-        frame = (bg[min(int((t - sc["t0"]) * FPS + 1e-6), len(bg) - 1)] if isinstance(bg, list) else bg).copy()
-        if sc["xy"] is not None:
+        if bg is None:                                        # full: the talking head as filmed
+            frame = Image.fromarray(fr.copy())
+        else:
+            frame = (bg[min(int((t - sc["t0"]) * FPS + 1e-6), len(bg) - 1)] if isinstance(bg, list) else bg).copy()
+        if sc["xy"] is not None and key == "person":
+            m = mattes.get(n, mattes.get(n - 1))
+            if m is None:
+                raise SystemExit(f"LAYOUT FAIL: no person matte for cut frame {n}")
+            rows = slice(crop_top, crop_top + sc["src_rows"])
+            spk = person_cutout(fr[rows, cx0:cx1], m[rows, cx0:cx1])
+            spk = spk.resize(sc["size"], Image.LANCZOS); frame.paste(spk, sc["xy"], spk)
+        elif sc["xy"] is not None:
             spk = cutout(fr[crop_top:crop_top + sc["src_rows"], cx0:cx1], level)
             if n % 90 == 0:                                   # the screen must be fully gone
                 a = np.asarray(spk)[..., 3]
@@ -300,7 +421,7 @@ def layout(proj, cfg):
     if leftover > 8:
         raise SystemExit(f"LAYOUT FAIL: the green screen is still {leftover / 2.55:.0f}% visible in the cutout's corners")
     json.dump({"composed": out, "screen_level": round(level, 1), "crop_top": crop_top,
-               "scenes": [{"at": sc["at"], "t0": round(sc["t0"], 3), "xy": sc["xy"], "size": sc["size"],
+               "scenes": [{"at": sc["at"], "t0": round(sc["t0"], 3), "full": bool(sc.get("full")), "xy": sc["xy"], "size": sc["size"],
                            "header": sc["hdr"]} for sc in scenes]},
               open(os.path.join(work, "layout.json"), "w"), indent=1)
     print(f"layout: {len(scenes)} scenes, {n} frames, screen level {level:.0f} (key thresholds "

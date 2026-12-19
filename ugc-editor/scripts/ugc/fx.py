@@ -27,6 +27,8 @@
   src = "2026-11-24_broll_10s.mov"         # in the campaign's broll/ or assets/
   dur = 2.5                                # seconds on screen
   start = 1.0                              # where in the clip to start (s); speed = 1.0
+                                           # back-to-back cutaways (< 0.6 s apart) are joined, and an end that falls
+                                           # just before a jump cut runs on to the cut: the talking head never flashes
 
 The speaker's face is tracked (Apple Vision, 4 frames a second). The render fails if the title covers the brows, a
 zoom pushes the chin into the captions, a logo covers the face, or anything touches the red zone.
@@ -47,6 +49,7 @@ from .config import SafeZone, SafeZoneError
 TOOLS = os.path.join(config.EDITOR, "tools")
 FACE_BIN = os.path.join(config.USER_DIR, "bin", "face")
 TITLE_TOP, TITLE_W, CARD_TOP = 236, 940, 236
+CUTAWAY_JOIN = 0.6   # seconds: a shorter gap between two cutaways is closed (no talking-head flash between them)
 STYLES = {"yellow": (255, 222, 40, 255), "white": (255, 255, 255, 255)}
 
 
@@ -178,20 +181,32 @@ def build(proj, cfg, base, caps, composed=False):
     words = [w for c in clips["clips"] for w in c["out_words"]]
     starts = [c["pieces"][0]["out"] for c in clips["clips"]]
     cap_top = min(c["y"] for c in caps) if caps else round(H * 0.68)
-    faces = [] if composed else track_faces(work, base, W, H)
-    if composed and (F.get("title") or F.get("zoom")):
-        print("   fx: scenes.toml already places the speaker; title and zoom are skipped (cards and logo still apply)")
+    # scenes.toml: the [fx] title still goes on while the opening scenes are `full` (the talking head as filmed)
+    full_until = 0.0
+    if composed and os.path.exists(lj := os.path.join(work, "layout.json")):
+        for sc in json.load(open(lj))["scenes"]:
+            if not sc.get("full"):
+                full_until = sc["t0"]; break
+        else:
+            full_until = total
+    title_ok = F.get("title") and (not composed or full_until >= 2.0)
+    faces = track_faces(work, base, W, H) if (not composed or title_ok) else []
+    if composed and (F.get("zoom") or (F.get("title") and not title_ok)):
+        print("   fx: scenes.toml already places the speaker; " + ("zoom is" if title_ok else "title and zoom are")
+              + " skipped (cards and logo still apply)")
     log = []
 
     # --- title + its window
     title, MODE, TZ, TYO = None, "none", 1.0, 0.0
     TITLE_END = 0.0
-    if F.get("title") and not composed:
+    if title_ok:
         if F.get("title_until"):
             TITLE_END = float(F["title_until"])
         else:
             cands = [c for c in starts[1:] if 3.0 <= c <= 5.0] or [w["s"] for w in words if 3.0 <= w["s"] <= 5.0] or [min(4.0, total)]
             TITLE_END = min(cands, key=lambda c: abs(c - 4.0))
+        if composed:
+            TITLE_END = min(TITLE_END, full_until)
         hook = [v for t, v in faces if t < TITLE_END + 0.2]
         sizes = (88, 80, 74, 68, 62, 56)
         for mode in ("crop", "shrink"):                         # every size as a plain punch-in first, then shrink
@@ -324,10 +339,25 @@ def build(proj, cfg, base, caps, composed=False):
         cards.append(d); log.append(f"card {d['name']} {f0 / FPS:.2f}-{f1 / FPS:.2f}s")
     # --- cutaways: b-roll full screen
     cuts = []
-    for i, c in enumerate(F.get("cutaway", [])):
-        src_p = _asset(proj, c["src"])
+    plan = []
+    for c in F.get("cutaway", []):
         f0 = round(max(phrase_t(c["at"], c.get("n", 1)) - 0.05, TITLE_END) * FPS)
-        f1 = min(NF, f0 + round(c.get("dur", 2.5) * FPS))
+        plan.append([f0, min(NF, f0 + round(c.get("dur", 2.5) * FPS)), c])
+    plan.sort(key=lambda p: p[0])
+    # back-to-back cutaways meet exactly: a gap under CUTAWAY_JOIN s would flash the talking head for a few frames
+    for a, b in zip(plan, plan[1:]):
+        if 0 < b[0] - a[1] < CUTAWAY_JOIN * FPS:
+            a[1] = b[0]
+    # nor may one end a few frames before a jump cut: run it on to the cut so the old shot never flashes
+    cut_frames = sorted(round(s * FPS) for s in starts)
+    for k, p in enumerate(plan):
+        nxt = plan[k + 1][0] if k + 1 < len(plan) else NF
+        for cf in cut_frames:
+            if p[1] < cf <= min(p[1] + round(0.25 * FPS), nxt):
+                p[1] = cf
+                break
+    for i, (f0, f1, c) in enumerate(plan):
+        src_p = _asset(proj, c["src"])
         p_ = os.path.join(od, f"cutaway{i}.mp4")
         sp = c.get("speed", 1.0)
         media.run([media.FF, "-v", "error", "-y", "-ss", str(c.get("start", 0)), "-i", src_p, "-an", "-vf",

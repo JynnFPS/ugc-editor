@@ -64,7 +64,7 @@ def reach(work, clips, fps, path):
             if len(seg) and seg.max() > 3.0 * base and seg.max() > 6.0:
                 flags.append((k + 1, side, round(at / fps, 2), round(float(seg.max() / base), 1), at))
     if flags:
-        tiles = [Image.fromarray(np.frombuffer(media.run([media.FF, "-v", "error", "-ss", f"{f[4] / fps:.3f}", "-i",
+        tiles = [Image.fromarray(np.frombuffer(media.run([media.FF, "-v", "error", "-ss", f"{max(0, f[4] - 0.5) / fps:.3f}", "-i",
                  os.path.join(work, "cut.mov"), "-frames:v", "1", "-vf", "scale=270:480", "-f", "rawvideo", "-pix_fmt",
                  "rgb24", "-"], text=False).stdout, np.uint8).reshape(480, 270, 3)) for f in flags[:16]]
         sh = Image.new("RGB", (270 * len(tiles), 480))
